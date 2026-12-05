@@ -12,13 +12,15 @@ let eventTimer = 0;
 let currentEvent = "None";
 let eventEndTime = 0;
 
-// Multiplayer State
-let peer = null, conn = null, isHost = false, roomCode = "";
+// Multiplayer State (Upgraded for >2 players)
+let peer = null, myPeerId = null, isHost = false, roomCode = "";
+let connections = {};       // Object to hold multiple connections
+let remotePlayersData = {}; // Object to hold data for all remote players
+let remotePlayerGroups = {};// Object to hold 3D models for all remote players
+
+// Respawn State
 let isLocalDead = false;
 let localRespawnTimer = 0;
-let isRemoteDead = false;
-let remotePlayerGroup = null;
-let remotePlayerData = { x: 0, y: 0, z: 0, rotY: 0 };
 
 // Doors Data
 let doors = {
@@ -65,7 +67,7 @@ function checkOrientation() {
 
 window.addEventListener('resize', checkOrientation);
 window.addEventListener('orientationchange', checkOrientation);
-setTimeout(checkOrientation, 100); // Initial check on load
+setTimeout(checkOrientation, 100);
 
 // --- 2. LOBBY & NETWORKING ---
 document.getElementById('hostBtn').addEventListener('click', () => {
@@ -75,19 +77,25 @@ document.getElementById('hostBtn').addEventListener('click', () => {
     isHost = true;
 
     peer.on('open', (id) => {
-        document.getElementById('lobby-status').innerHTML = `Room Code: <span style="color:#00ffff;">${roomCode}</span><br>Waiting for friend...`;
+        myPeerId = id;
+        document.getElementById('lobby-status').innerHTML = `Room Code: <span style="color:#00ffff;">${roomCode}</span><br>Waiting for friends...`;
         document.getElementById('startBtn').style.display = 'inline-block';
     });
 
     peer.on('connection', (connection) => {
-        conn = connection;
-        setupNetwork();
-        if (isGameRunning) {
-            if (!remotePlayerGroup) { remotePlayerGroup = createAstronaut("FRIEND"); scene.add(remotePlayerGroup); }
-        } else {
-            document.getElementById('lobby-status').innerText = "Friend Connected! Starting...";
-            setTimeout(() => startGame(), 1000);
-        }
+        connections[connection.peer] = connection;
+        
+        connection.on('open', () => {
+            setupConnection(connection);
+            
+            if (isGameRunning) {
+                // If someone joins mid-game, spawn them immediately
+                createRemotePlayer(connection.peer);
+            } else {
+                document.getElementById('lobby-status').innerText = "Friends Connected! Starting...";
+                setTimeout(() => startGame(), 1000);
+            }
+        });
     });
 });
 
@@ -97,12 +105,15 @@ document.getElementById('joinBtn').addEventListener('click', () => {
         document.getElementById('lobby-status').innerText = "Connecting...";
         peer = new Peer();
         isHost = false;
-        peer.on('open', () => {
+        peer.on('open', (id) => {
+            myPeerId = id;
             roomCode = code.trim().toUpperCase();
-            conn = peer.connect(roomCode);
+            let conn = peer.connect(roomCode);
+            
             conn.on('open', () => {
+                connections['host'] = conn;
                 document.getElementById('lobby-status').innerText = "Connected! Starting...";
-                setupNetwork();
+                setupConnection(conn);
                 setTimeout(() => startGame(), 500);
             });
             peer.on('error', (err) => { document.getElementById('lobby-status').innerText = "Failed to connect."; });
@@ -110,35 +121,50 @@ document.getElementById('joinBtn').addEventListener('click', () => {
     }
 });
 
-function setupNetwork() {
-    setInterval(() => {
-        if (conn && isGameRunning) {
-            conn.send({ 
-                type: 'playerSync', 
-                x: playerGroup.position.x, 
-                y: playerGroup.position.y, 
-                z: playerGroup.position.z, 
-                rotY: playerGroup.rotation.y 
-            });
-        }
-    }, 50);
-
-        conn.on('data', (data) => {
-        if (data.type === 'playerSync') { 
-            remotePlayerData = data; 
+function setupConnection(conn) {
+    const senderId = conn.peer;
+    
+    conn.on('data', (data) => {
+        if (data.type === 'playerSync') {
+            if (!remotePlayerGroups[senderId]) createRemotePlayer(senderId);
+            remotePlayersData[senderId] = data;
         } 
-        if (data.type === 'playerDied') {
-            isRemoteDead = true;
-            if (remotePlayerGroup) remotePlayerGroup.visible = false;
-            if (isLocalDead) {
-                gameOver("Both players lost. Outpost failed.");
+        else if (data.type === 'playerDied') {
+            if (remotePlayerGroups[senderId]) remotePlayerGroups[senderId].visible = false;
+            if (remotePlayersData[senderId]) remotePlayersData[senderId].isDead = true;
+            checkAllDead();
+        }
+        else if (data.type === 'playerRespawned') {
+            if (remotePlayerGroups[senderId]) remotePlayerGroups[senderId].visible = true;
+            if (remotePlayersData[senderId]) remotePlayersData[senderId].isDead = false;
+        }
+
+        // HOST RELAY: If we are the host, forward this data to all OTHER players
+        if (isHost) {
+            for (let peerId in connections) {
+                if (peerId !== senderId && connections[peerId].open) {
+                    connections[peerId].send(data);
+                }
             }
         }
-        if (data.type === 'playerRespawned') {
-            isRemoteDead = false;
-            if (remotePlayerGroup) remotePlayerGroup.visible = true;
-        }
     });
+
+    conn.on('close', () => {
+        if (remotePlayerGroups[senderId]) {
+            scene.remove(remotePlayerGroups[senderId]);
+            delete remotePlayerGroups[senderId];
+        }
+        delete remotePlayersData[senderId];
+        delete connections[senderId];
+    });
+}
+
+function checkAllDead() {
+    if (!isLocalDead) return;
+    for (let id in remotePlayersData) {
+        if (!remotePlayersData[id].isDead) return; // Someone is still alive
+    }
+    gameOver("All players lost. Outpost failed.");
 }
 
 // --- 3. AUDIO SYNTHESIS ---
@@ -214,14 +240,12 @@ dirLight.position.set(200, 300, 200); dirLight.castShadow = true;
 dirLight.shadow.camera.left = -400; dirLight.shadow.camera.right = 400; dirLight.shadow.camera.top = 400; dirLight.shadow.camera.bottom = -400;
 scene.add(dirLight);
 
-// Stars
 const starsGeometry = new THREE.BufferGeometry();
 const starPositions = new Float32Array(10000 * 3);
 for(let i=0; i < 10000 * 3; i++) starPositions[i] = (Math.random() - 0.5) * 1500;
 starsGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
 scene.add(new THREE.Points(starsGeometry, new THREE.PointsMaterial({color: 0xffffff, size: 1})));
 
-// MARTIAN SKY
 const skyGeo = new THREE.SphereGeometry(1500, 32, 15);
 const skyMat = new THREE.ShaderMaterial({
     uniforms: { topColor: { value: new THREE.Color(0x3a1a1a) }, bottomColor: { value: new THREE.Color(0xaa5533) }, offset: { value: 33 }, exponent: { value: 0.6 } },
@@ -231,7 +255,6 @@ const skyMat = new THREE.ShaderMaterial({
 });
 scene.add(new THREE.Mesh(skyGeo, skyMat));
 
-// --- 5. TERRAIN (800x800 MAP) ---
 function getGroundHeight(x, z) {
     return Math.sin(x * 0.02) * Math.cos(z * 0.02) * 10.0 + Math.sin(x * 0.1) * Math.cos(z * 0.1) * 2.0;
 }
@@ -248,7 +271,7 @@ ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground)
 const colliders = [];
 const doorZones = [];
 
-// A. HABITAT DOME (Center 0,0,0. Radius 50)
+// HABITAT DOME
 const habGroup = new THREE.Group();
 const habRadius = 50;
 const dome = new THREE.Mesh(new THREE.SphereGeometry(habRadius, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({color: 0x00ffff, transparent: true, opacity: 0.15, emissive: 0x00ffff, emissiveIntensity: 0.1}));
@@ -274,7 +297,7 @@ colliders.push({ minX: 48, maxX: 50, minZ: -50, maxZ: 50, id: 'hab_wall' });
 doorZones.push({ pos: new THREE.Vector3(0, 0, 55), radius: 20, id: 'hab' });
 scene.add(habGroup);
 
-// B. MINING RIG (Center -150,0,-150. Size 100x100)
+// MINING RIG
 const drillGroup = new THREE.Group();
 const bMat = new THREE.MeshStandardMaterial({color: 0x333333, metalness: 0.8});
 const w1 = new THREE.Mesh(new THREE.BoxGeometry(100, 40, 4), bMat); w1.position.set(0, 20, -50); drillGroup.add(w1);
@@ -307,7 +330,7 @@ doorZones.push({ pos: new THREE.Vector3(-150, 0, -90), radius: 25, id: 'mine' })
 drillGroup.position.set(-150, 0, -150);
 scene.add(drillGroup);
 
-// C. NUCLEAR GENERATOR (Center -150,0,100. Radius 30)
+// NUCLEAR GENERATOR
 const nukeGroup = new THREE.Group();
 const nukeBase = new THREE.Mesh(new THREE.CylinderGeometry(30, 30, 40, 32), new THREE.MeshStandardMaterial({color: 0x444444}));
 nukeBase.position.y = 20; nukeGroup.add(nukeBase);
@@ -331,7 +354,7 @@ doorZones.push({ pos: new THREE.Vector3(-150, 0, 135), radius: 20, id: 'nuke' })
 nukeGroup.position.set(-150, 0, 100);
 scene.add(nukeGroup);
 
-// D. ROVER GARAGE (Center 150,0,150. Size 80x60)
+// ROVER GARAGE
 const garageGroup = new THREE.Group();
 const gBase = new THREE.Mesh(new THREE.BoxGeometry(80, 30, 60), new THREE.MeshStandardMaterial({color: 0x777777}));
 gBase.position.y = 15; garageGroup.add(gBase);
@@ -361,7 +384,7 @@ doorZones.push({ pos: new THREE.Vector3(150, 0, 185), radius: 25, id: 'garage' }
 garageGroup.position.set(150, 0, 150);
 scene.add(garageGroup);
 
-// E. ICE DRILL (Center -150,0,150. Size 50x50)
+// ICE DRILL
 const iceGroup = new THREE.Group();
 const iBase = new THREE.Mesh(new THREE.BoxGeometry(50, 30, 50), new THREE.MeshStandardMaterial({color: 0xaaaaaa, metalness: 0.8}));
 iBase.position.y = 15; iceGroup.add(iBase);
@@ -385,7 +408,7 @@ doorZones.push({ pos: new THREE.Vector3(-150, 0, 180), radius: 20, id: 'ice' });
 iceGroup.position.set(-150, 0, 150);
 scene.add(iceGroup);
 
-// F. O2 TOWER & COMMS DISH (Outside)
+// O2 & COMMS
 const o2Group = new THREE.Group();
 const tower = new THREE.Mesh(new THREE.CylinderGeometry(8, 8, 40, 12), new THREE.MeshStandardMaterial({color: 0xffffff, emissive: 0x00ffff, emissiveIntensity: 0.5}));
 tower.position.y = 20; o2Group.add(tower); o2Group.position.set(150, 0, -100);
@@ -428,7 +451,7 @@ function createAstronaut(name) {
     const ctx = canvas.getContext('2d');
     ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(0,0,256,64);
     ctx.fillStyle = '#00ffff'; ctx.font = 'bold 32px Orbitron'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(name, 128, 32);
+    ctx.fillText(name.substring(0, 6), 128, 32); // Use first 6 chars of peer ID
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({map: new THREE.CanvasTexture(canvas), depthTest: false}));
     sprite.position.set(0, 6, 0); sprite.scale.set(10, 2.5, 1); group.add(sprite);
 
@@ -441,11 +464,18 @@ function createAstronaut(name) {
     return group;
 }
 
+function createRemotePlayer(peerId) {
+    if (remotePlayerGroups[peerId]) return;
+    const group = createAstronaut("P-" + peerId.substring(0,4));
+    scene.add(group);
+    remotePlayerGroups[peerId] = group;
+}
+
 const playerGroup = createAstronaut("YOU");
 scene.add(playerGroup);
 playerGroup.position.set(0, getGroundHeight(0, 60) + 2.5, 60);
 
-// --- 7. TASKS & BEACON ---
+// --- 7. TASKS ---
 const outposts = [
     { name: 'Solar Array', pos: new THREE.Vector3(100, 20, 100), role: 1, action: 'Repair Solar Panels' },
     { name: 'Comms Dish', pos: new THREE.Vector3(-100, 0, -50), role: 1, action: 'Align Comms Dish' },
@@ -509,7 +539,7 @@ window.addEventListener('keyup', (e) => {
     if(e.key === ' ') keys.space = false;
 });
 
-// --- MOBILE CONTROLS SETUP ---
+// MOBILE CONTROLS
 if (isMobile) {
     document.getElementById('mobile-ui').style.display = 'block';
     const bottomBarText = document.querySelector('.bottom-bar div:last-child');
@@ -591,8 +621,8 @@ function startGame() {
     }
     
     isGameRunning = true;
-
-    // --- TO SHOW ROOM CODE ---
+    
+    // --- SHOW ROOM CODE ---
     if (roomCode) {
         const codeDisplay = document.getElementById('hud-room-code');
         if (codeDisplay) {
@@ -600,16 +630,22 @@ function startGame() {
             document.getElementById('room-code-text').innerText = roomCode;
         }
     }
-    // ----------------------------------------
-    
-    if (conn && !remotePlayerGroup) {
-        remotePlayerGroup = createAstronaut("FRIEND");
-        scene.add(remotePlayerGroup);
-    }
     
     tasks = generateTasks(); 
     currentTaskIndex = 0; 
     updateTaskUI();
+    
+    // NETWORK SYNC LOOP (Runs every 50ms)
+    setInterval(() => {
+        if (isGameRunning) {
+            let pData = { type: 'playerSync', x: playerGroup.position.x, y: playerGroup.position.y, z: playerGroup.position.z, rotY: playerGroup.rotation.y, isDead: isLocalDead };
+            if (isHost) {
+                for (let id in connections) if (connections[id].open) connections[id].send(pData);
+            } else if (connections['host'] && connections['host'].open) {
+                connections['host'].send(pData);
+            }
+        }
+    }, 50);
 }
 
 document.getElementById('startBtn').addEventListener('click', startGame);
@@ -624,33 +660,59 @@ function updateTaskUI() {
     document.getElementById('task-bar-fill').style.width = '0%'; taskProgress = 0;
 }
 
+function triggerLocalDeath(reason) {
+    isLocalDead = true;
+    localRespawnTimer = 3.0;
+    playerGroup.visible = false; 
+    
+    if (Object.keys(connections).length > 0) {
+        let deathMsg = { type: 'playerDied' };
+        if (isHost) {
+            for (let id in connections) if (connections[id].open) connections[id].send(deathMsg);
+        } else if (connections['host'] && connections['host'].open) {
+            connections['host'].send(deathMsg);
+        }
+        checkAllDead();
+    } else {
+        gameOver(reason);
+        return;
+    }
+    
+    document.getElementById('respawn-timer').style.display = 'flex';
+    document.getElementById('respawn-count').innerText = "3";
+}
+
 // --- 9. GAME LOOP ---
 let clock = new THREE.Clock();
 
 function animate() {
     requestAnimationFrame(animate);
     
-    // Pause game if portrait mode on mobile
     if(!isGameRunning || isGameOver || isPortrait) return;
 
     const delta = clock.getDelta();
-
-        // --- RESPAWN TIMER LOGIC ---
+    
+    // --- RESPAWN TIMER LOGIC ---
     if (isLocalDead) {
         localRespawnTimer -= delta;
         document.getElementById('respawn-count').innerText = Math.ceil(localRespawnTimer);
         
         if (localRespawnTimer <= 0) {
             isLocalDead = false;
-            o2 = 100; // Restore O2
-            power = Math.min(100, power + 30); // Give a little power back
-            playerGroup.position.set(0, getGroundHeight(0, 60) + 2.5, 60); // Respawn at start
+            o2 = 100; 
+            power = Math.min(100, power + 30); 
+            playerGroup.position.set(0, getGroundHeight(0, 60) + 2.5, 60); 
             playerGroup.visible = true;
             document.getElementById('respawn-timer').style.display = 'none';
             
-            if (conn) conn.send({ type: 'playerRespawned' });
+            let respawnMsg = { type: 'playerRespawned' };
+            if (isHost) {
+                for (let id in connections) if (connections[id].open) connections[id].send(respawnMsg);
+            } else if (connections['host'] && connections['host'].open) {
+                connections['host'].send(respawnMsg);
+            }
         }
-        return; // Skip the rest of the game loop while dead
+        return; // Pause local game loop logic while dead
     }
     
     mainDrill.rotation.y += delta * 2; 
@@ -677,7 +739,6 @@ function animate() {
         scene.fog.density = 0.002;
     }
 
-    // Dynamic Camera
     isInsideBuilding = false;
     if (playerGroup.position.distanceTo(new THREE.Vector3(0, 0, 0)) < 50) isInsideBuilding = true;
     if (playerGroup.position.distanceTo(new THREE.Vector3(-150, 0, -150)) < 60) isInsideBuilding = true;
@@ -699,8 +760,8 @@ function animate() {
     else o2 -= delta * (isInSafeZone ? 0.1 : 1.2);
     power -= delta * 0.5;
 
-    if(power <= 0 && !isLocalDead) triggerLocalDeath("Base Power Lost.");
-    if(o2 <= 0 && !isLocalDead) triggerLocalDeath("Oxygen depleted.");
+    if(power <= 0) triggerLocalDeath("Base Power Lost.");
+    if(o2 <= 0) triggerLocalDeath("Oxygen depleted.");
 
     if(o2Cooldown > 0) {
         o2Cooldown -= delta;
@@ -709,7 +770,6 @@ function animate() {
     }
     if(doorCooldown > 0) doorCooldown -= delta;
 
-    // Animate Doors
     for (let key in doors) {
         let d = doors[key];
         d.pos += ((d.open ? 1 : 0) - d.pos) * delta * 2.5;
@@ -720,10 +780,15 @@ function animate() {
         }
     }
 
-    // Remote Player Sync
-    if (remotePlayerGroup && remotePlayerData) {
-        remotePlayerGroup.position.lerp(new THREE.Vector3(remotePlayerData.x, remotePlayerData.y, remotePlayerData.z), delta * 15);
-        remotePlayerGroup.rotation.y = THREE.MathUtils.lerp(remotePlayerGroup.rotation.y, remotePlayerData.rotY, delta * 15);
+    // Sync Remote Players
+    for (let id in remotePlayersData) {
+        if (!remotePlayerGroups[id]) createRemotePlayer(id);
+        const data = remotePlayersData[id];
+        const group = remotePlayerGroups[id];
+        
+        group.position.lerp(new THREE.Vector3(data.x, data.y, data.z), delta * 15);
+        group.rotation.y = THREE.MathUtils.lerp(group.rotation.y, data.rotY, delta * 15);
+        group.visible = !data.isDead;
     }
 
     velocityY += gravity; playerGroup.position.y += velocityY;
@@ -856,35 +921,13 @@ function animate() {
     renderer.render(scene, camera);
 }
 
-function triggerLocalDeath(reason) {
-    isLocalDead = true;
-    localRespawnTimer = 3.0;
-    playerGroup.visible = false; 
-    
-    if (conn) {
-        conn.send({ type: 'playerDied' });
-        // If both are dead, end the game immediately
-        if (isRemoteDead) {
-            gameOver("Both players lost. Outpost failed.");
-            return;
-        }
-    } else {
-        // Single player dies permanently
-        gameOver(reason);
-        return;
-    }
-    
-    // Show respawn timer UI
-    document.getElementById('respawn-timer').style.display = 'flex';
-}
-
-function gameOver(reason) { 
-    isGameOver = true; 
-    document.exitPointerLock(); 
-    document.getElementById('respawn-timer').style.display = 'none'; // Hide timer
-    document.getElementById('game-over').style.display = 'flex'; 
-    document.getElementById('go-title').innerText = "MISSION FAILED"; 
-    document.getElementById('fail-reason').innerText = reason; 
+function gameOver(reason) {
+    isGameOver = true; document.exitPointerLock();
+    document.getElementById('respawn-timer').style.display = 'none';
+    document.getElementById('game-over').style.display = 'flex';
+    document.getElementById('go-title').innerText = "MISSION FAILED";
+    document.getElementById('go-title').style.color = "#e74c3c";
+    document.getElementById('fail-reason').innerText = reason;
 }
 
 function winGame() {
@@ -901,7 +944,6 @@ window.addEventListener('resize', () => {
     renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-// Fullscreen Logic
 const fsBtn = document.getElementById('fullscreen-btn');
 if (fsBtn) {
     fsBtn.addEventListener('click', () => {
@@ -923,5 +965,4 @@ if (fsBtn) {
     });
 }
 
-// Kickoff the loop
 animate();

@@ -1,4 +1,4 @@
-// --- 1. GAME STATE ---
+// --- 1. GAME STATE & NETWORKING ---
 let isGameRunning = false;
 let o2 = 100, power = 100, timeSurvived = 0;
 let o2Cooldown = 0;
@@ -11,6 +11,11 @@ let taskProgress = 0;
 let eventTimer = 0;
 let currentEvent = "None";
 let eventEndTime = 0;
+
+// Multiplayer State
+let peer = null, conn = null, isHost = false, roomCode = "";
+let remotePlayerGroup = null;
+let remotePlayerData = { x: 0, y: 0, z: 0, rotY: 0 };
 
 // Doors Data
 let doors = {
@@ -27,7 +32,69 @@ let camDist = 30;
 let camHeight = 20;
 let isInsideBuilding = false;
 
-// --- 2. AUDIO SYNTHESIS ---
+// --- 2. LOBBY & NETWORKING ---
+document.getElementById('hostBtn').addEventListener('click', () => {
+    document.getElementById('lobby-status').innerText = "Generating Room Code...";
+    roomCode = "MARS-" + Math.random().toString(36).substring(2, 6).toUpperCase();
+    peer = new Peer(roomCode);
+    isHost = true;
+
+    peer.on('open', (id) => {
+        document.getElementById('lobby-status').innerHTML = `Room Code: <span style="color:#00ffff;">${roomCode}</span><br>Waiting for friend...`;
+        document.getElementById('startBtn').style.display = 'inline-block';
+    });
+
+    peer.on('connection', (connection) => {
+        conn = connection;
+        setupNetwork();
+        if (isGameRunning) {
+            if (!remotePlayerGroup) { remotePlayerGroup = createAstronaut("FRIEND"); scene.add(remotePlayerGroup); }
+        } else {
+            document.getElementById('lobby-status').innerText = "Friend Connected! Starting...";
+            setTimeout(() => startGame(), 1000);
+        }
+    });
+});
+
+document.getElementById('joinBtn').addEventListener('click', () => {
+    let code = prompt("Enter the Room Code from your friend:");
+    if (code) {
+        document.getElementById('lobby-status').innerText = "Connecting...";
+        peer = new Peer();
+        isHost = false;
+        peer.on('open', () => {
+            conn = peer.connect(code.trim().toUpperCase());
+            conn.on('open', () => {
+                document.getElementById('lobby-status').innerText = "Connected! Starting...";
+                setupNetwork();
+                setTimeout(() => startGame(), 500);
+            });
+            peer.on('error', (err) => { document.getElementById('lobby-status').innerText = "Failed to connect."; });
+        });
+    }
+});
+
+function setupNetwork() {
+    setInterval(() => {
+        if (conn && isGameRunning) {
+            conn.send({ 
+                type: 'playerSync', 
+                x: playerGroup.position.x, 
+                y: playerGroup.position.y, 
+                z: playerGroup.position.z, 
+                rotY: playerGroup.rotation.y 
+            });
+        }
+    }, 50);
+
+    conn.on('data', (data) => {
+        if (data.type === 'playerSync') { 
+            remotePlayerData = data; 
+        } 
+    });
+}
+
+// --- 3. AUDIO SYNTHESIS ---
 const AudioContext = window.AudioContext || window.webkitAudioContext;
 let audioCtx, stormGain, lowO2Gain;
 
@@ -83,7 +150,7 @@ function playSFX(type) {
     }
 }
 
-// --- 3. THREE.JS SETUP ---
+// --- 4. THREE.JS SETUP ---
 const scene = new THREE.Scene(); 
 scene.background = new THREE.Color(0x2a0a0a); 
 scene.fog = new THREE.FogExp2(0x2a0a0a, 0.002); 
@@ -117,7 +184,7 @@ const skyMat = new THREE.ShaderMaterial({
 });
 scene.add(new THREE.Mesh(skyGeo, skyMat));
 
-// --- 4. TERRAIN (800x800 MAP) ---
+// --- 5. TERRAIN (800x800 MAP) ---
 function getGroundHeight(x, z) {
     return Math.sin(x * 0.02) * Math.cos(z * 0.02) * 10.0 + Math.sin(x * 0.1) * Math.cos(z * 0.1) * 2.0;
 }
@@ -130,7 +197,7 @@ groundGeo.computeVertexNormals();
 const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ color: 0x8b3a3a, roughness: 0.9, flatShading: true }));
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 
-// --- COLLISION & DOOR ZONES (GLOBAL COORDINATES) ---
+// --- COLLISION & DOOR ZONES ---
 const colliders = [];
 const doorZones = [];
 
@@ -155,11 +222,11 @@ const habHolo = new THREE.Mesh(new THREE.BoxGeometry(20, 10, 0.1), new THREE.Mes
 habHolo.position.set(0, 25, -20); habGroup.add(habHolo);
 
 // Colliders (Hollow Box)
-colliders.push({ minX: -50, maxX: -15, minZ: 48, maxZ: 50, id: 'hab_wall' }); // Front Left
-colliders.push({ minX: 15, maxX: 50, minZ: 48, maxZ: 50, id: 'hab_wall' }); // Front Right
-colliders.push({ minX: -50, maxX: 50, minZ: -50, maxZ: -48, id: 'hab_wall' }); // Back
-colliders.push({ minX: -50, maxX: -48, minZ: -50, maxZ: 50, id: 'hab_wall' }); // Left
-colliders.push({ minX: 48, maxX: 50, minZ: -50, maxZ: 50, id: 'hab_wall' }); // Right
+colliders.push({ minX: -50, maxX: -15, minZ: 48, maxZ: 50, id: 'hab_wall' });
+colliders.push({ minX: 15, maxX: 50, minZ: 48, maxZ: 50, id: 'hab_wall' });
+colliders.push({ minX: -50, maxX: 50, minZ: -50, maxZ: -48, id: 'hab_wall' });
+colliders.push({ minX: -50, maxX: -48, minZ: -50, maxZ: 50, id: 'hab_wall' });
+colliders.push({ minX: 48, maxX: 50, minZ: -50, maxZ: 50, id: 'hab_wall' });
 doorZones.push({ pos: new THREE.Vector3(0, 0, 55), radius: 20, id: 'hab' });
 scene.add(habGroup);
 
@@ -172,30 +239,26 @@ const w3 = new THREE.Mesh(new THREE.BoxGeometry(4, 40, 100), bMat); w3.position.
 const w4 = new THREE.Mesh(new THREE.BoxGeometry(4, 40, 100), bMat); w4.position.set(50, 20, 0); drillGroup.add(w4);
 const roof = new THREE.Mesh(new THREE.BoxGeometry(104, 4, 104), bMat); roof.position.set(0, 42, 0); drillGroup.add(roof);
 
-// Door
 const mineDoor = new THREE.Mesh(new THREE.BoxGeometry(40, 35, 2), new THREE.MeshStandardMaterial({color: 0xf1c40f, emissive: 0x442200}));
 mineDoor.position.set(0, 17.5, 50); drillGroup.add(mineDoor);
 doors.mine.mesh = mineDoor;
 
-// Interior Details
 const mineFloor = new THREE.Mesh(new THREE.BoxGeometry(96, 1, 96), new THREE.MeshStandardMaterial({color: 0x111111, roughness: 0.2, metalness: 0.9}));
 mineFloor.position.y = 0.5; drillGroup.add(mineFloor);
 const mainDrill = new THREE.Mesh(new THREE.CylinderGeometry(15, 5, 35, 16), new THREE.MeshStandardMaterial({color: 0xffaa00, metalness: 0.9, emissive: 0x441100}));
 mainDrill.position.set(-20, 17.5, 0); drillGroup.add(mainDrill);
 const conveyor = new THREE.Mesh(new THREE.BoxGeometry(10, 2, 80), new THREE.MeshStandardMaterial({color: 0x111111})); conveyor.position.set(20, 5, 0); drillGroup.add(conveyor);
 const interiorLight = new THREE.PointLight(0xff5500, 5, 200); interiorLight.position.set(0, 35, 0); drillGroup.add(interiorLight);
-// Neon pipes
 for(let i=-40; i<=40; i+=20) {
     const pipe = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 40), new THREE.MeshBasicMaterial({color: 0xff00ff}));
     pipe.position.set(i, 20, -45); drillGroup.add(pipe);
 }
 
-// Colliders (Global)
-colliders.push({ minX: -200, maxX: -175, minZ: -104, maxZ: -100, id: 'mine_wall' }); // Front L
-colliders.push({ minX: -125, maxX: -100, minZ: -104, maxZ: -100, id: 'mine_wall' }); // Front R
-colliders.push({ minX: -200, maxX: -100, minZ: -200, maxZ: -196, id: 'mine_wall' }); // Back
-colliders.push({ minX: -200, maxX: -196, minZ: -200, maxZ: -100, id: 'mine_wall' }); // Left
-colliders.push({ minX: -104, maxX: -100, minZ: -200, maxZ: -100, id: 'mine_wall' }); // Right
+colliders.push({ minX: -200, maxX: -175, minZ: -104, maxZ: -100, id: 'mine_wall' });
+colliders.push({ minX: -125, maxX: -100, minZ: -104, maxZ: -100, id: 'mine_wall' });
+colliders.push({ minX: -200, maxX: -100, minZ: -200, maxZ: -196, id: 'mine_wall' });
+colliders.push({ minX: -200, maxX: -196, minZ: -200, maxZ: -100, id: 'mine_wall' });
+colliders.push({ minX: -104, maxX: -100, minZ: -200, maxZ: -100, id: 'mine_wall' });
 doorZones.push({ pos: new THREE.Vector3(-150, 0, -90), radius: 25, id: 'mine' });
 drillGroup.position.set(-150, 0, -150);
 scene.add(drillGroup);
@@ -205,23 +268,21 @@ const nukeGroup = new THREE.Group();
 const nukeBase = new THREE.Mesh(new THREE.CylinderGeometry(30, 30, 40, 32), new THREE.MeshStandardMaterial({color: 0x444444}));
 nukeBase.position.y = 20; nukeGroup.add(nukeBase);
 
-// Door
 const nukeDoor = new THREE.Mesh(new THREE.BoxGeometry(25, 25, 2), new THREE.MeshStandardMaterial({color: 0x00ff00, emissive: 0x004400}));
 nukeDoor.position.set(0, 12.5, 28); nukeGroup.add(nukeDoor);
 doors.nuke.mesh = nukeDoor;
 
-// Interior
 const nukeFloor = new THREE.Mesh(new THREE.CylinderGeometry(28, 28, 1, 32), new THREE.MeshStandardMaterial({color: 0x003300, metalness: 0.9}));
 nukeFloor.position.y = 0.5; nukeGroup.add(nukeFloor);
 const nukeCore = new THREE.Mesh(new THREE.SphereGeometry(12, 16, 16), new THREE.MeshStandardMaterial({color: 0x00ff00, emissive: 0x00ff00, emissiveIntensity: 2}));
 nukeCore.position.y = 20; nukeGroup.add(nukeCore);
 const nukeLight = new THREE.PointLight(0x00ff00, 6, 150); nukeLight.position.set(0, 20, 0); nukeGroup.add(nukeLight);
 
-colliders.push({ minX: -180, maxX: -155, minZ: 128, maxZ: 130, id: 'nuke_wall' }); // Front L
-colliders.push({ minX: -145, maxX: -120, minZ: 128, maxZ: 130, id: 'nuke_wall' }); // Front R
-colliders.push({ minX: -180, maxX: -120, minZ: 70, maxZ: 72, id: 'nuke_wall' }); // Back
-colliders.push({ minX: -180, maxX: -178, minZ: 70, maxZ: 130, id: 'nuke_wall' }); // Left
-colliders.push({ minX: -122, maxX: -120, minZ: 70, maxZ: 130, id: 'nuke_wall' }); // Right
+colliders.push({ minX: -180, maxX: -155, minZ: 128, maxZ: 130, id: 'nuke_wall' });
+colliders.push({ minX: -145, maxX: -120, minZ: 128, maxZ: 130, id: 'nuke_wall' });
+colliders.push({ minX: -180, maxX: -120, minZ: 70, maxZ: 72, id: 'nuke_wall' });
+colliders.push({ minX: -180, maxX: -178, minZ: 70, maxZ: 130, id: 'nuke_wall' });
+colliders.push({ minX: -122, maxX: -120, minZ: 70, maxZ: 130, id: 'nuke_wall' });
 doorZones.push({ pos: new THREE.Vector3(-150, 0, 135), radius: 20, id: 'nuke' });
 nukeGroup.position.set(-150, 0, 100);
 scene.add(nukeGroup);
@@ -233,12 +294,10 @@ gBase.position.y = 15; garageGroup.add(gBase);
 const gRoof = new THREE.Mesh(new THREE.ConeGeometry(60, 20, 4), new THREE.MeshStandardMaterial({color: 0x333333}));
 gRoof.position.y = 40; gRoof.rotation.y = Math.PI/4; garageGroup.add(gRoof);
 
-// Door
 const gDoor = new THREE.Mesh(new THREE.BoxGeometry(40, 25, 2), new THREE.MeshStandardMaterial({color: 0xf1c40f, emissive: 0x442200}));
 gDoor.position.set(0, 12.5, 30); garageGroup.add(gDoor);
 doors.garage.mesh = gDoor;
 
-// Interior
 const gFloor = new THREE.Mesh(new THREE.BoxGeometry(76, 1, 56), new THREE.MeshStandardMaterial({color: 0x222222}));
 gFloor.position.y = 0.5; garageGroup.add(gFloor);
 const rover = new THREE.Group();
@@ -246,15 +305,14 @@ const rBody = new THREE.Mesh(new THREE.BoxGeometry(10, 5, 16), new THREE.MeshSta
 const rHeadlight = new THREE.PointLight(0xffffff, 2, 30); rHeadlight.position.set(0, 5, 8); rover.add(rHeadlight);
 rover.position.set(0, 0, -5); garageGroup.add(rover);
 const gLight = new THREE.PointLight(0xffffff, 4, 120); gLight.position.set(0, 25, 0); garageGroup.add(gLight);
-// Holographic tool rack
 const rack = new THREE.Mesh(new THREE.BoxGeometry(20, 10, 1), new THREE.MeshBasicMaterial({color: 0x00ffff, transparent: true, opacity: 0.5}));
 rack.position.set(0, 15, -28); garageGroup.add(rack);
 
-colliders.push({ minX: 110, maxX: 130, minZ: 178, maxZ: 180, id: 'garage_wall' }); // Front L
-colliders.push({ minX: 170, maxX: 190, minZ: 178, maxZ: 180, id: 'garage_wall' }); // Front R
-colliders.push({ minX: 110, maxX: 190, minZ: 120, maxZ: 122, id: 'garage_wall' }); // Back
-colliders.push({ minX: 110, maxX: 112, minZ: 120, maxZ: 180, id: 'garage_wall' }); // Left
-colliders.push({ minX: 188, maxX: 190, minZ: 120, maxZ: 180, id: 'garage_wall' }); // Right
+colliders.push({ minX: 110, maxX: 130, minZ: 178, maxZ: 180, id: 'garage_wall' });
+colliders.push({ minX: 170, maxX: 190, minZ: 178, maxZ: 180, id: 'garage_wall' });
+colliders.push({ minX: 110, maxX: 190, minZ: 120, maxZ: 122, id: 'garage_wall' });
+colliders.push({ minX: 110, maxX: 112, minZ: 120, maxZ: 180, id: 'garage_wall' });
+colliders.push({ minX: 188, maxX: 190, minZ: 120, maxZ: 180, id: 'garage_wall' });
 doorZones.push({ pos: new THREE.Vector3(150, 0, 185), radius: 25, id: 'garage' });
 garageGroup.position.set(150, 0, 150);
 scene.add(garageGroup);
@@ -264,23 +322,21 @@ const iceGroup = new THREE.Group();
 const iBase = new THREE.Mesh(new THREE.BoxGeometry(50, 30, 50), new THREE.MeshStandardMaterial({color: 0xaaaaaa, metalness: 0.8}));
 iBase.position.y = 15; iceGroup.add(iBase);
 
-// Door
 const iceDoor = new THREE.Mesh(new THREE.BoxGeometry(24, 20, 2), new THREE.MeshStandardMaterial({color: 0x00ffff, transparent: true, opacity: 0.8, metalness: 0.9}));
 iceDoor.position.set(0, 10, 25); iceGroup.add(iceDoor);
 doors.ice.mesh = iceDoor;
 
-// Interior
 const iFloor = new THREE.Mesh(new THREE.BoxGeometry(46, 1, 46), new THREE.MeshStandardMaterial({color: 0x002244, metalness: 0.9}));
 iFloor.position.y = 0.5; iceGroup.add(iFloor);
 const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(10), new THREE.MeshStandardMaterial({color: 0x00ffff, emissive: 0x00ffff, emissiveIntensity: 1.5, transparent: true}));
 crystal.position.y = 15; iceGroup.add(crystal);
 const iLight = new THREE.PointLight(0x00ffff, 5, 100); iLight.position.set(0, 20, 0); iceGroup.add(iLight);
 
-colliders.push({ minX: -175, maxX: -162, minZ: 173, maxZ: 175, id: 'ice_wall' }); // Front L
-colliders.push({ minX: -138, maxX: -125, minZ: 173, maxZ: 175, id: 'ice_wall' }); // Front R
-colliders.push({ minX: -175, maxX: -125, minZ: 125, maxZ: 127, id: 'ice_wall' }); // Back
-colliders.push({ minX: -175, maxX: -173, minZ: 125, maxZ: 175, id: 'ice_wall' }); // Left
-colliders.push({ minX: -127, maxX: -125, minZ: 125, maxZ: 175, id: 'ice_wall' }); // Right
+colliders.push({ minX: -175, maxX: -162, minZ: 173, maxZ: 175, id: 'ice_wall' });
+colliders.push({ minX: -138, maxX: -125, minZ: 173, maxZ: 175, id: 'ice_wall' });
+colliders.push({ minX: -175, maxX: -125, minZ: 125, maxZ: 127, id: 'ice_wall' });
+colliders.push({ minX: -175, maxX: -173, minZ: 125, maxZ: 175, id: 'ice_wall' });
+colliders.push({ minX: -127, maxX: -125, minZ: 125, maxZ: 175, id: 'ice_wall' });
 doorZones.push({ pos: new THREE.Vector3(-150, 0, 180), radius: 20, id: 'ice' });
 iceGroup.position.set(-150, 0, 150);
 scene.add(iceGroup);
@@ -300,30 +356,48 @@ commsGroup.add(dish); commsGroup.add(mast); commsGroup.position.set(-100, 0, -50
 colliders.push({ minX: -115, maxX: -85, minZ: -65, maxZ: -35 });
 scene.add(commsGroup);
 
+// --- 6. ASTRONAUT CREATION ---
+function createAstronaut(name) {
+    const group = new THREE.Group();
+    const suitMat = new THREE.MeshStandardMaterial({color: 0xffffff, roughness: 0.6});
+    const visorMat = new THREE.MeshStandardMaterial({color: 0x3498db, emissive: 0x3498db, emissiveIntensity: 0.8});
+    
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(2, 2.5, 1.2), suitMat); torso.position.y = 2.5; torso.castShadow = true; group.add(torso);
+    const backpack = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2, 0.8), new THREE.MeshStandardMaterial({color: 0x444444})); backpack.position.set(0, 2.5, -1); group.add(backpack);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.8, 16, 16), suitMat); head.position.y = 4.2; group.add(head);
+    const visor = new THREE.Mesh(new THREE.SphereGeometry(0.65, 16, 16, 0, Math.PI * 2, 0, Math.PI / 2), visorMat); visor.position.set(0, 4.2, 0.4); visor.rotation.x = Math.PI / 2; group.add(visor);
 
-// --- 6. ASTRONAUT ---
-const playerGroup = new THREE.Group();
-const suitMat = new THREE.MeshStandardMaterial({color: 0xffffff, roughness: 0.6});
-const visorMat = new THREE.MeshStandardMaterial({color: 0x3498db, emissive: 0x3498db, emissiveIntensity: 0.8});
+    const leftArmGroup = new THREE.Group(); leftArmGroup.position.set(-1.3, 3.5, 0);
+    const leftArm = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 2), suitMat); leftArm.position.y = -1; leftArmGroup.add(leftArm); group.add(leftArmGroup);
+    const rightArmGroup = new THREE.Group(); rightArmGroup.position.set(1.3, 3.5, 0);
+    const rightArm = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 2), suitMat); rightArm.position.y = -1; rightArmGroup.add(rightArm); group.add(rightArmGroup);
+    const leftLegGroup = new THREE.Group(); leftLegGroup.position.set(-0.5, 1.25, 0);
+    const leftLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.3, 2.5), suitMat); leftLeg.position.y = -1.25; leftLegGroup.add(leftLeg); group.add(leftLegGroup);
+    const rightLegGroup = new THREE.Group(); rightLegGroup.position.set(0.5, 1.25, 0);
+    const rightLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.3, 2.5), suitMat); rightLeg.position.y = -1.25; rightLegGroup.add(rightLeg); group.add(rightLegGroup);
 
-const torso = new THREE.Mesh(new THREE.BoxGeometry(2, 2.5, 1.2), suitMat); torso.position.y = 2.5; torso.castShadow = true; playerGroup.add(torso);
-const backpack = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2, 0.8), new THREE.MeshStandardMaterial({color: 0x444444})); backpack.position.set(0, 2.5, -1); playerGroup.add(backpack);
-const head = new THREE.Mesh(new THREE.SphereGeometry(0.8, 16, 16), suitMat); head.position.y = 4.2; playerGroup.add(head);
-const visor = new THREE.Mesh(new THREE.SphereGeometry(0.65, 16, 16, 0, Math.PI * 2, 0, Math.PI / 2), visorMat); visor.position.set(0, 4.2, 0.4); visor.rotation.x = Math.PI / 2; playerGroup.add(visor);
+    const headlamp = new THREE.SpotLight(0xffffff, 3, 100, Math.PI / 4, 0.5);
+    headlamp.position.set(0, 4.2, 0.8); headlamp.target.position.set(0, 0, 15);
+    group.add(headlamp); group.add(headlamp.target);
 
-const leftArmGroup = new THREE.Group(); leftArmGroup.position.set(-1.3, 3.5, 0);
-const leftArm = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 2), suitMat); leftArm.position.y = -1; leftArmGroup.add(leftArm); playerGroup.add(leftArmGroup);
-const rightArmGroup = new THREE.Group(); rightArmGroup.position.set(1.3, 3.5, 0);
-const rightArm = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 2), suitMat); rightArm.position.y = -1; rightArmGroup.add(rightArm); playerGroup.add(rightArmGroup);
-const leftLegGroup = new THREE.Group(); leftLegGroup.position.set(-0.5, 1.25, 0);
-const leftLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.3, 2.5), suitMat); leftLeg.position.y = -1.25; leftLegGroup.add(leftLeg); playerGroup.add(leftLegGroup);
-const rightLegGroup = new THREE.Group(); rightLegGroup.position.set(0.5, 1.25, 0);
-const rightLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.3, 2.5), suitMat); rightLeg.position.y = -1.25; rightLegGroup.add(rightLeg); playerGroup.add(rightLegGroup);
+    const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(0,0,256,64);
+    ctx.fillStyle = '#00ffff'; ctx.font = 'bold 32px Orbitron'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(name, 128, 32);
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({map: new THREE.CanvasTexture(canvas), depthTest: false}));
+    sprite.position.set(0, 6, 0); sprite.scale.set(10, 2.5, 1); group.add(sprite);
 
-const headlamp = new THREE.SpotLight(0xffffff, 3, 100, Math.PI / 4, 0.5);
-headlamp.position.set(0, 4.2, 0.8); headlamp.target.position.set(0, 0, 15);
-playerGroup.add(headlamp); playerGroup.add(headlamp.target);
+    group.leftArmGroup = leftArmGroup;
+    group.rightArmGroup = rightArmGroup;
+    group.leftLegGroup = leftLegGroup;
+    group.rightLegGroup = rightLegGroup;
+    group.visorMat = visorMat;
+    
+    return group;
+}
 
+const playerGroup = createAstronaut("YOU");
 scene.add(playerGroup);
 playerGroup.position.set(0, getGroundHeight(0, 60) + 2.5, 60);
 
@@ -393,22 +467,33 @@ window.addEventListener('keyup', (e) => {
 
 function switchRole(role, color) {
     currentRole = role;
-    visorMat.color.setHex(color); visorMat.emissive.setHex(color);
+    playerGroup.visorMat.color.setHex(color); 
+    playerGroup.visorMat.emissive.setHex(color);
     const roleText = document.getElementById('role-text');
     if(role === 1) { roleText.innerText = "ROLE: ENGINEER (Blue)"; roleText.style.color = "#3498db"; }
     if(role === 2) { roleText.innerText = "ROLE: EXPLORER (Green)"; roleText.style.color = "#2ecc71"; }
     if(role === 3) { roleText.innerText = "ROLE: MEDIC (Red)"; roleText.style.color = "#e74c3c"; }
 }
 
-document.getElementById('startBtn').addEventListener('click', () => {
+function startGame() {
     initAudio();
     let bgm = document.getElementById('bgm');
     if(bgm) { bgm.volume = 0.5; bgm.play().catch(e => console.log("Audio failed")); }
     document.getElementById('menu').style.display = 'none';
     document.getElementById('hud').style.display = 'flex';
     isGameRunning = true;
-    tasks = generateTasks(); currentTaskIndex = 0; updateTaskUI();
-});
+    
+    if (conn && !remotePlayerGroup) {
+        remotePlayerGroup = createAstronaut("FRIEND");
+        scene.add(remotePlayerGroup);
+    }
+    
+    tasks = generateTasks(); 
+    currentTaskIndex = 0; 
+    updateTaskUI();
+}
+
+document.getElementById('startBtn').addEventListener('click', startGame);
 
 function updateTaskUI() {
     if(currentTaskIndex >= tasks.length) { winGame(); return; }
@@ -484,16 +569,21 @@ function animate() {
     }
     if(doorCooldown > 0) doorCooldown -= delta;
 
-    // Animate Doors (Sliding X)
+    // Animate Doors (Sliding X/Z)
     for (let key in doors) {
         let d = doors[key];
         d.pos += ((d.open ? 1 : 0) - d.pos) * delta * 2.5;
-        // Most doors are at X=0, sliding to X=-30
         if (key === 'nuke') {
-            d.mesh.position.z = 28 + (d.pos * (d.openPos - d.closedPos)); // Slides back on Z
+            d.mesh.position.z = 28 + (d.pos * (d.openPos - d.closedPos));
         } else {
-            d.mesh.position.x = d.closedPos + (d.pos * (d.openPos - d.closedPos)); // Slides left on X
+            d.mesh.position.x = d.closedPos + (d.pos * (d.openPos - d.closedPos));
         }
+    }
+
+    // Remote Player Sync
+    if (remotePlayerGroup && remotePlayerData) {
+        remotePlayerGroup.position.lerp(new THREE.Vector3(remotePlayerData.x, remotePlayerData.y, remotePlayerData.z), delta * 15);
+        remotePlayerGroup.rotation.y = THREE.MathUtils.lerp(remotePlayerGroup.rotation.y, remotePlayerData.rotY, delta * 15);
     }
 
     velocityY += gravity; playerGroup.position.y += velocityY;
@@ -523,8 +613,6 @@ function animate() {
         let collided = false;
         for(let c of colliders) {
             if (newX > c.minX && newX < c.maxX && newZ > c.minZ && newZ < c.maxZ) {
-                
-                // Check if the position is exactly in the doorway gap
                 let isDoorway = false;
                 if (c.id === 'hab_wall' && newX > -15 && newX < 15 && newZ > 47) isDoorway = true;
                 if (c.id === 'mine_wall' && newX > -175 && newX < -125 && newZ > -103) isDoorway = true;
@@ -534,10 +622,8 @@ function animate() {
                 
                 if (isDoorway) {
                     let doorKey = c.id.split('_')[0];
-                    // If the door is closed (pos < 0.8), you hit the door
                     if (doors[doorKey] && doors[doorKey].pos < 0.8) collided = true;
                 } else {
-                    // Solid wall
                     collided = true; 
                 }
             }
@@ -545,11 +631,17 @@ function animate() {
 
         if (!collided) { playerGroup.position.x = newX; playerGroup.position.z = newZ; }
         playerGroup.rotation.y = Math.atan2(moveVec.x, moveVec.z);
+        
         walkTime += delta * 15;
-        leftArmGroup.rotation.x = Math.sin(walkTime) * 0.6; rightArmGroup.rotation.x = Math.sin(walkTime + Math.PI) * 0.6;
-        leftLegGroup.rotation.x = Math.sin(walkTime + Math.PI) * 0.6; rightLegGroup.rotation.x = Math.sin(walkTime) * 0.6;
+        playerGroup.leftArmGroup.rotation.x = Math.sin(walkTime) * 0.6; 
+        playerGroup.rightArmGroup.rotation.x = Math.sin(walkTime + Math.PI) * 0.6;
+        playerGroup.leftLegGroup.rotation.x = Math.sin(walkTime + Math.PI) * 0.6; 
+        playerGroup.rightLegGroup.rotation.x = Math.sin(walkTime) * 0.6;
     } else {
-        leftArmGroup.rotation.x = 0; rightArmGroup.rotation.x = 0; leftLegGroup.rotation.x = 0; rightLegGroup.rotation.x = 0;
+        playerGroup.leftArmGroup.rotation.x = 0; 
+        playerGroup.rightArmGroup.rotation.x = 0; 
+        playerGroup.leftLegGroup.rotation.x = 0; 
+        playerGroup.rightLegGroup.rotation.x = 0;
     }
 
     camera.position.x = playerGroup.position.x + camDist * Math.sin(yaw) * Math.cos(pitch);
@@ -603,7 +695,11 @@ function animate() {
                 if(keys.e) {
                     taskProgress += delta * 33; 
                     taskBarBg.style.display = 'block'; taskBarFill.style.width = Math.min(100, taskProgress) + '%';
-                    rightArmGroup.rotation.x = Math.sin(timeSurvived * 20) * 1.5; leftArmGroup.rotation.x = Math.sin(timeSurvived * 20) * 1.5;
+                    
+                    // --- TASK ANIMATION (Arms pumping) ---
+                    playerGroup.rightArmGroup.rotation.x = Math.sin(timeSurvived * 20) * 1.5; 
+                    playerGroup.leftArmGroup.rotation.x = Math.sin(timeSurvived * 20) * 1.5;
+                    
                     if(Math.random() < 0.2) playSFX('work'); 
                     if(task.text.includes('Repair') || task.text.includes('Clear')) power = Math.min(100, power + delta * 15);
                     if(taskProgress >= 100) { currentTaskIndex++; updateTaskUI(); }
@@ -639,4 +735,5 @@ window.addEventListener('resize', () => {
     renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
+// Kickoff the loop
 animate();

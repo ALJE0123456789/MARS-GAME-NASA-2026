@@ -262,8 +262,8 @@ canvas { display: block; }
         position: absolute;
         bottom: 25px; 
         left: 12vw; /* Moved much further inward */
-        width: 110px; 
-        height: 110px;
+        width: 140px; 
+        height: 140px;
         pointer-events: auto;
         z-index: 60;
     }
@@ -277,7 +277,7 @@ canvas { display: block; }
         backdrop-filter: blur(5px);
     }
     #joystick-knob {
-        width: 44px; height: 44px;
+        width: 60px; height: 60px;
         border-radius: 50%;
         background: rgba(0, 255, 255, 0.85);
         box-shadow: 0 0 20px #00ffff;
@@ -364,8 +364,8 @@ canvas { display: block; }
     .quest-container { width: 200px; }
     .quest-box { font-size: 9px; padding: 4px 10px; }
 
-    #joystick-zone { width: 95px; height: 95px; bottom: 15px; left: 10vw; }
-    #joystick-knob { width: 38px; height: 38px; }
+    #joystick-zone { width: 120px; height: 120px; bottom: 15px; left: 10vw; }
+    #joystick-knob { width: 50px; height: 50px; }
     
     #action-buttons { bottom: 15px; right: 8vw; gap: 6px; }
     #action-buttons button { width: 52px; height: 52px; font-size: 10px; }

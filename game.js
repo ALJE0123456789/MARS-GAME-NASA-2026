@@ -14,6 +14,9 @@ let eventEndTime = 0;
 
 // Multiplayer State
 let peer = null, conn = null, isHost = false, roomCode = "";
+let isLocalDead = false;
+let localRespawnTimer = 0;
+let isRemoteDead = false;
 let remotePlayerGroup = null;
 let remotePlayerData = { x: 0, y: 0, z: 0, rotY: 0 };
 
@@ -119,10 +122,21 @@ function setupNetwork() {
         }
     }, 50);
 
-    conn.on('data', (data) => {
+        conn.on('data', (data) => {
         if (data.type === 'playerSync') { 
             remotePlayerData = data; 
         } 
+        if (data.type === 'playerDied') {
+            isRemoteDead = true;
+            if (remotePlayerGroup) remotePlayerGroup.visible = false;
+            if (isLocalDead) {
+                gameOver("Both players lost. Outpost failed.");
+            }
+        }
+        if (data.type === 'playerRespawned') {
+            isRemoteDead = false;
+            if (remotePlayerGroup) remotePlayerGroup.visible = true;
+        }
     });
 }
 
@@ -609,6 +623,24 @@ function animate() {
     if(!isGameRunning || isGameOver || isPortrait) return;
 
     const delta = clock.getDelta();
+
+        // --- RESPAWN TIMER LOGIC ---
+    if (isLocalDead) {
+        localRespawnTimer -= delta;
+        document.getElementById('respawn-count').innerText = Math.ceil(localRespawnTimer);
+        
+        if (localRespawnTimer <= 0) {
+            isLocalDead = false;
+            o2 = 100; // Restore O2
+            power = Math.min(100, power + 30); // Give a little power back
+            playerGroup.position.set(0, getGroundHeight(0, 60) + 2.5, 60); // Respawn at start
+            playerGroup.visible = true;
+            document.getElementById('respawn-timer').style.display = 'none';
+            
+            if (conn) conn.send({ type: 'playerRespawned' });
+        }
+        return; // Skip the rest of the game loop while dead
+    }
     
     mainDrill.rotation.y += delta * 2; 
     crystal.rotation.y += delta * 1.5;
@@ -656,8 +688,8 @@ function animate() {
     else o2 -= delta * (isInSafeZone ? 0.1 : 1.2);
     power -= delta * 0.5;
 
-    if(power <= 0) gameOver("Base Power Lost.");
-    if(o2 <= 0) gameOver("Oxygen depleted.");
+    if(power <= 0 && !isLocalDead) triggerLocalDeath("Base Power Lost.");
+    if(o2 <= 0 && !isLocalDead) triggerLocalDeath("Oxygen depleted.");
 
     if(o2Cooldown > 0) {
         o2Cooldown -= delta;
@@ -813,12 +845,35 @@ function animate() {
     renderer.render(scene, camera);
 }
 
-function gameOver(reason) {
-    isGameOver = true; document.exitPointerLock();
-    document.getElementById('game-over').style.display = 'flex';
-    document.getElementById('go-title').innerText = "MISSION FAILED";
-    document.getElementById('go-title').style.color = "#e74c3c";
-    document.getElementById('fail-reason').innerText = reason;
+function triggerLocalDeath(reason) {
+    isLocalDead = true;
+    localRespawnTimer = 3.0;
+    playerGroup.visible = false; 
+    
+    if (conn) {
+        conn.send({ type: 'playerDied' });
+        // If both are dead, end the game immediately
+        if (isRemoteDead) {
+            gameOver("Both players lost. Outpost failed.");
+            return;
+        }
+    } else {
+        // Single player dies permanently
+        gameOver(reason);
+        return;
+    }
+    
+    // Show respawn timer UI
+    document.getElementById('respawn-timer').style.display = 'flex';
+}
+
+function gameOver(reason) { 
+    isGameOver = true; 
+    document.exitPointerLock(); 
+    document.getElementById('respawn-timer').style.display = 'none'; // Hide timer
+    document.getElementById('game-over').style.display = 'flex'; 
+    document.getElementById('go-title').innerText = "MISSION FAILED"; 
+    document.getElementById('fail-reason').innerText = reason; 
 }
 
 function winGame() {

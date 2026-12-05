@@ -35,6 +35,34 @@ let isInsideBuilding = false;
 // Mobile State
 const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 0);
 let mobileMoveX = 0, mobileMoveY = 0, joystickActive = false, joystickStartX = 0, joystickStartY = 0;
+let isPortrait = false;
+
+// Orientation Check Function
+function checkOrientation() {
+    if (!isMobile) return;
+    isPortrait = window.innerHeight > window.innerWidth;
+    
+    const warning = document.getElementById('orientation-warning');
+    const menu = document.getElementById('menu');
+    const hud = document.getElementById('hud');
+    const mobileUI = document.getElementById('mobile-ui');
+
+    if (isPortrait) {
+        if (warning) warning.style.display = 'flex';
+        if (menu) menu.style.display = 'none';
+        if (hud) hud.style.display = 'none';
+        if (mobileUI) mobileUI.style.display = 'none';
+    } else {
+        if (warning) warning.style.display = 'none';
+        if (menu && !isGameRunning) menu.style.display = 'flex';
+        if (hud && isGameRunning) hud.style.display = 'flex';
+        if (mobileUI && isGameRunning) mobileUI.style.display = 'block';
+    }
+}
+
+window.addEventListener('resize', checkOrientation);
+window.addEventListener('orientationchange', checkOrientation);
+setTimeout(checkOrientation, 100); // Initial check on load
 
 // --- 2. LOBBY & NETWORKING ---
 document.getElementById('hostBtn').addEventListener('click', () => {
@@ -518,7 +546,6 @@ if (isMobile) {
     bindBtn('btn-interact', 'e'); 
     bindBtn('btn-jump', 'space'); 
     
-    // Switch Role Button
     document.getElementById('btn-role').addEventListener('touchstart', (e) => {
         e.preventDefault();
         currentRole = currentRole >= 3 ? 1 : currentRole + 1;
@@ -541,8 +568,13 @@ function startGame() {
     initAudio();
     let bgm = document.getElementById('bgm');
     if(bgm) { bgm.volume = 0.5; bgm.play().catch(e => console.log("Audio failed")); }
+    
     document.getElementById('menu').style.display = 'none';
-    document.getElementById('hud').style.display = 'flex';
+    if (!isPortrait) {
+        document.getElementById('hud').style.display = 'flex';
+        if (isMobile) document.getElementById('mobile-ui').style.display = 'block';
+    }
+    
     isGameRunning = true;
     
     if (conn && !remotePlayerGroup) {
@@ -572,7 +604,9 @@ let clock = new THREE.Clock();
 
 function animate() {
     requestAnimationFrame(animate);
-    if(!isGameRunning || isGameOver) return;
+    
+    // Pause game if portrait mode on mobile
+    if(!isGameRunning || isGameOver || isPortrait) return;
 
     const delta = clock.getDelta();
     
@@ -800,6 +834,28 @@ window.addEventListener('resize', () => {
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
 });
+
+// Fullscreen Logic
+const fsBtn = document.getElementById('fullscreen-btn');
+if (fsBtn) {
+    fsBtn.addEventListener('click', () => {
+        if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen().catch(err => {
+                console.log(`Error attempting to enable fullscreen: ${err.message}`);
+            });
+        } else {
+            if (document.exitFullscreen) document.exitFullscreen();
+        }
+    });
+
+    document.addEventListener('fullscreenchange', () => {
+        if (document.fullscreenElement) {
+            fsBtn.innerText = '⛉'; 
+        } else {
+            fsBtn.innerText = '⛶'; 
+        }
+    });
+}
 
 // Kickoff the loop
 animate();

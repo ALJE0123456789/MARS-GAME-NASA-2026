@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Mars Outpost: Astro-Engineer (Multiplayer)</title>
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
@@ -14,6 +14,16 @@
 
     <!-- INTERSTELLAR BGM -->
     <audio id="bgm" src="assets/background.mp3" loop preload="auto"></audio>
+
+    <!-- Fullscreen Button (Always On Top) -->
+    <button id="fullscreen-btn" title="Toggle Fullscreen">⛶</button>
+
+    <!-- Orientation Warning (Only shown on mobile portrait) -->
+    <div id="orientation-warning" style="display: none;">
+        <div class="rotate-icon">📱</div>
+        <h1>ROTATE YOUR PHONE</h1>
+        <p>Please rotate your device to <b>LANDSCAPE</b> mode to play Mars Outpost.</p>
+    </div>
 
     <!-- Intro Menu -->
     <div id="menu">
@@ -31,7 +41,7 @@
 
         <div id="lobby-status" style="font-size: 18px; color: #f1c40f; margin-bottom: 20px; font-weight: bold;">Not Connected</div>
         
-        <div style="display: flex; gap: 20px; margin-bottom: 20px;">
+        <div style="display: flex; gap: 20px; margin-bottom: 20px; flex-wrap: wrap; justify-content: center;">
             <button id="hostBtn">HOST GAME</button>
             <button id="joinBtn">JOIN GAME</button>
         </div>
@@ -75,7 +85,7 @@
         <button onclick="location.reload()">REBOOT SYSTEM</button>
     </div>
 
-    <!-- Mobile UI -->
+    <!-- Mobile UI (Only shown on touch + landscape) -->
     <div id="mobile-ui">
         <div id="joystick-zone">
             <div id="joystick-base">

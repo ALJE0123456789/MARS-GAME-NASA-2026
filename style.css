@@ -78,7 +78,13 @@ canvas { display: block; }
 /* ======================================== */
 /* INTRO MENU */
 /* ======================================== */
-#menu { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: radial-gradient(circle, rgba(20,5,10,0.8) 0%, rgba(0,0,0,0.95) 100%); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 100; text-align: center; padding: 20px; box-sizing: border-box; overflow-y: auto; }
+#menu { 
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%; 
+    background: radial-gradient(circle, rgba(20,5,10,0.8) 0%, rgba(0,0,0,0.95) 100%); 
+    display: flex; flex-direction: column; justify-content: center; align-items: center; 
+    z-index: 100; text-align: center; padding: 20px; box-sizing: border-box; 
+    overflow-y: auto; 
+}
 #menu h1 { font-size: 60px; color: #e74c3c; text-shadow: 0 0 20px #e74c3c; margin-bottom: 10px; letter-spacing: 5px;}
 #menu h2 { font-size: 24px; color: #f1c40f; margin-top: 0; letter-spacing: 2px;}
 #menu p { max-width: 600px; font-size: 16px; line-height: 1.6; color: #bdc3c7; margin-bottom: 30px;}
@@ -140,7 +146,6 @@ canvas { display: block; }
 #mobile-ui { display: none; }
 
 @media (pointer: coarse) {
-    /* Show mobile UI only when landscape is active */
     #mobile-ui {
         display: block;
         position: absolute;
@@ -152,20 +157,108 @@ canvas { display: block; }
 
     #desktop-instructions { display: none !important; }
 
-    /* Fullscreen button adjust for mobile */
+    /* ======================================== */
+    /* FIX 1: MENU (Host/Join) - Compact & Scrollable */
+    /* ======================================== */
+    #menu {
+        justify-content: flex-start;
+        padding: 15px 12px;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+    #menu h1 { font-size: 26px; letter-spacing: 1px; margin: 4px 0; }
+    #menu h2 { font-size: 11px; letter-spacing: 1px; margin: 2px 0; }
+    #menu p { font-size: 10px; line-height: 1.35; margin-bottom: 10px; max-width: 92%; padding: 0; }
+    #menu .controls { gap: 4px; margin-bottom: 12px; }
+    #menu .control-box { padding: 3px 7px; font-size: 9px; border-radius: 4px; }
+    #hostBtn, #joinBtn { padding: 8px 18px; font-size: 12px; border-radius: 6px; }
+    #startBtn { padding: 8px 18px; font-size: 12px; border-radius: 6px; }
+    #lobby-status { font-size: 11px !important; margin-bottom: 10px !important; }
+
+    /* Fullscreen button smaller on mobile */
     #fullscreen-btn {
-        top: 10px;
-        right: 10px;
-        width: 40px;
-        height: 40px;
-        font-size: 18px;
+        top: 8px;
+        right: 8px;
+        width: 38px;
+        height: 38px;
+        font-size: 16px;
     }
 
-    /* --- Virtual Joystick (Bottom Left) --- */
+    /* ======================================== */
+    /* FIX 2: BOTTOM BAR / ROLE TEXT POSITION */
+    /* ======================================== */
+    .bottom-bar {
+        position: absolute;
+        bottom: 15px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: auto;
+        max-width: 60%;
+        text-align: center;
+        z-index: 45;
+        pointer-events: none;
+    }
+    .role-indicator {
+        font-size: 12px;
+        margin: 0;
+        padding: 4px 14px;
+        background: rgba(0, 0, 0, 0.7);
+        border: 1px solid currentColor;
+        border-radius: 20px;
+        display: inline-block;
+        backdrop-filter: blur(6px);
+        text-shadow: 0 0 8px currentColor;
+        letter-spacing: 0.5px;
+    }
+
+    /* ======================================== */
+    /* HUD compact for landscape phones */
+    /* ======================================== */
+    .stats { 
+        width: 155px; 
+        padding: 6px 8px; 
+        font-size: 10px;
+        margin-top: 35px;
+        border-left-width: 4px;
+    }
+    .stat-row { font-size: 9px; margin-bottom: 6px; }
+    .bar-bg { height: 6px; }
+
+    .quest-container { 
+        width: 230px; 
+        top: 6px;
+    }
+    .quest-box { 
+        font-size: 10px; 
+        padding: 5px 12px; 
+        border-radius: 15px;
+        border-width: 1.5px;
+    }
+    .task-bar-bg { height: 4px; }
+
+    .top-bar { 
+        font-size: 11px;
+        padding-right: 50px;
+    }
+
+    #prompt { 
+        font-size: 12px; 
+        padding: 6px 12px;
+        top: 55%;
+        max-width: 70%;
+    }
+    #event-alert { 
+        font-size: 14px; 
+        top: 55px;
+    }
+
+    /* ======================================== */
+    /* Virtual Joystick (Bottom Left) */
+    /* ======================================== */
     #joystick-zone {
         position: absolute;
-        bottom: 25px; left: 25px;
-        width: 140px; height: 140px;
+        bottom: 18px; left: 18px;
+        width: 120px; height: 120px;
         pointer-events: auto;
         z-index: 60;
     }
@@ -179,7 +272,7 @@ canvas { display: block; }
         backdrop-filter: blur(5px);
     }
     #joystick-knob {
-        width: 56px; height: 56px;
+        width: 48px; height: 48px;
         border-radius: 50%;
         background: rgba(0, 255, 255, 0.85);
         box-shadow: 0 0 20px #00ffff;
@@ -189,7 +282,7 @@ canvas { display: block; }
         transition: transform 0.05s linear;
     }
 
-    /* --- Look Zone (Right Half of Screen) --- */
+    /* Look Zone */
     #look-zone {
         position: absolute;
         top: 0; right: 0;
@@ -198,23 +291,25 @@ canvas { display: block; }
         z-index: 55;
     }
 
-    /* --- Action Buttons (Bottom Right) --- */
+    /* ======================================== */
+    /* Action Buttons (Bottom Right) */
+    /* ======================================== */
     #action-buttons {
         position: absolute;
-        bottom: 25px; right: 25px;
+        bottom: 18px; right: 18px;
         display: flex;
         flex-direction: column;
-        gap: 12px;
+        gap: 10px;
         pointer-events: auto;
         z-index: 60;
     }
     #action-buttons button {
-        width: 70px; height: 70px;
+        width: 62px; height: 62px;
         border-radius: 50%;
         background: rgba(0, 0, 0, 0.6);
         border: 2px solid #f1c40f;
         color: #fff;
-        font-size: 15px;
+        font-size: 13px;
         font-family: 'Orbitron', sans-serif;
         font-weight: bold;
         box-shadow: 0 0 15px rgba(241, 196, 15, 0.5);
@@ -231,7 +326,7 @@ canvas { display: block; }
     #btn-role {
         border-color: #3498db !important;
         box-shadow: 0 0 15px rgba(52, 152, 219, 0.6) !important;
-        font-size: 13px !important;
+        font-size: 11px !important;
     }
     #btn-role:active {
         background: rgba(52, 152, 219, 0.6) !important;
@@ -244,59 +339,32 @@ canvas { display: block; }
         background: rgba(46, 204, 113, 0.6) !important;
     }
 
-    /* --- Adjust HUD for Mobile Screens --- */
-    .stats { 
-        width: 170px; 
-        padding: 8px 10px; 
-        font-size: 11px;
-        margin-top: 45px;
-    }
-    .stat-row { font-size: 10px; }
-    
-    .quest-container { 
-        width: 260px; 
-        top: 8px;
-    }
-    .quest-box { 
-        font-size: 11px; 
-        padding: 7px 12px; 
-        border-radius: 18px;
-    }
-    
-    .top-bar { 
-        font-size: 12px;
-        padding-right: 55px;
-    }
-    
-    .role-indicator { 
-        font-size: 14px; 
-        margin-bottom: 4px;
-    }
-    
-    .bottom-bar { 
-        font-size: 10px;
-        margin-bottom: 165px;
-    }
-    
-    #prompt { 
-        font-size: 13px; 
-        padding: 7px 12px;
-        top: 55%;
-        max-width: 80%;
-    }
-    
-    #event-alert { 
-        font-size: 16px; 
-        top: 65px;
-    }
-    
-    #menu h1 { font-size: 32px; letter-spacing: 2px; }
-    #menu h2 { font-size: 14px; }
-    #menu p { font-size: 12px; padding: 0 15px; margin-bottom: 15px; }
-    #menu .controls { gap: 8px; padding: 0 10px; margin-bottom: 20px; }
-    #menu .control-box { padding: 6px 8px; font-size: 10px; }
-    #hostBtn, #joinBtn, #startBtn { padding: 10px 20px; font-size: 13px; }
-    
-    #game-over h1 { font-size: 32px; }
-    #game-over button { padding: 12px 25px; font-size: 15px; }
+    /* Game over screen mobile */
+    #game-over h1 { font-size: 30px; }
+    #game-over button { padding: 12px 25px; font-size: 14px; }
+}
+
+/* ======================================== */
+/* EXTRA SMALL LANDSCAPE PHONES (height < 420px) */
+/* ======================================== */
+@media (pointer: coarse) and (max-height: 420px) {
+    #menu h1 { font-size: 22px; margin: 3px 0; }
+    #menu h2 { font-size: 10px; }
+    #menu p { font-size: 9px; margin-bottom: 8px; line-height: 1.3; }
+    #menu .controls { gap: 3px; margin-bottom: 10px; }
+    #menu .control-box { padding: 2px 6px; font-size: 8px; }
+    #hostBtn, #joinBtn, #startBtn { padding: 6px 14px; font-size: 11px; }
+
+    .stats { width: 135px; padding: 5px 6px; }
+    .stat-row { font-size: 8px; }
+    .quest-container { width: 200px; }
+    .quest-box { font-size: 9px; padding: 4px 10px; }
+
+    #joystick-zone { width: 105px; height: 105px; bottom: 15px; left: 15px; }
+    #joystick-knob { width: 42px; height: 42px; }
+    #action-buttons { bottom: 15px; right: 15px; gap: 8px; }
+    #action-buttons button { width: 56px; height: 56px; font-size: 11px; }
+
+    .bottom-bar { bottom: 10px; }
+    .role-indicator { font-size: 11px; padding: 3px 12px; }
 }

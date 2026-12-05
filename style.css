@@ -1,4 +1,4 @@
-body { margin: 0; overflow: hidden; background-color: #000; font-family: 'Orbitron', sans-serif; color: #fff; }
+body { margin: 0; overflow: hidden; background-color: #000; font-family: 'Orbitron', sans-serif; color: #fff; touch-action: none; }
 canvas { display: block; }
 
 /* Intro Menu */
@@ -6,7 +6,7 @@ canvas { display: block; }
 #menu h1 { font-size: 60px; color: #e74c3c; text-shadow: 0 0 20px #e74c3c; margin-bottom: 10px; letter-spacing: 5px;}
 #menu h2 { font-size: 24px; color: #f1c40f; margin-top: 0; letter-spacing: 2px;}
 #menu p { max-width: 600px; font-size: 16px; line-height: 1.6; color: #bdc3c7; margin-bottom: 30px;}
-#menu .controls { display: flex; gap: 20px; margin-bottom: 40px; }
+#menu .controls { display: flex; gap: 20px; margin-bottom: 40px; flex-wrap: wrap; justify-content: center; }
 #menu .control-box { background: rgba(255,255,255,0.1); border: 1px solid #3498db; padding: 15px; border-radius: 5px; }
 
 /* Lobby Buttons */
@@ -55,3 +55,160 @@ canvas { display: block; }
 #game-over { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); display: none; flex-direction: column; justify-content: center; align-items: center; pointer-events: auto; z-index: 100; }
 #game-over h1 { color: #e74c3c; font-size: 60px; text-shadow: 0 0 20px #e74c3c; }
 #game-over button { padding: 15px 40px; font-size: 20px; font-family: 'Orbitron'; background: #00ffff; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; margin-top: 20px;}
+
+/* ======================== */
+/* MOBILE UI (hidden by default) */
+/* ======================== */
+#mobile-ui { display: none; }
+
+@media (pointer: coarse) {
+    /* Show mobile UI */
+    #mobile-ui {
+        display: block;
+        position: absolute;
+        top: 0; left: 0;
+        width: 100%; height: 100%;
+        pointer-events: none;
+        z-index: 50;
+    }
+
+    /* Hide desktop-only instruction text */
+    #desktop-instructions { display: none !important; }
+
+    /* --- Virtual Joystick (Bottom Left) --- */
+    #joystick-zone {
+        position: absolute;
+        bottom: 30px; left: 30px;
+        width: 150px; height: 150px;
+        pointer-events: auto;
+        z-index: 60;
+    }
+    #joystick-base {
+        width: 100%; height: 100%;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.1);
+        border: 2px solid rgba(0, 255, 255, 0.5);
+        position: relative;
+        box-shadow: 0 0 20px rgba(0, 255, 255, 0.3);
+        backdrop-filter: blur(5px);
+    }
+    #joystick-knob {
+        width: 60px; height: 60px;
+        border-radius: 50%;
+        background: rgba(0, 255, 255, 0.85);
+        box-shadow: 0 0 20px #00ffff;
+        position: absolute;
+        top: 50%; left: 50%;
+        transform: translate(-50%, -50%);
+        transition: transform 0.05s linear;
+    }
+
+    /* --- Look Zone (Right Half of Screen) --- */
+    #look-zone {
+        position: absolute;
+        top: 0; right: 0;
+        width: 50%; height: 100%;
+        pointer-events: auto;
+        z-index: 55;
+    }
+
+    /* --- Action Buttons (Bottom Right) --- */
+    #action-buttons {
+        position: absolute;
+        bottom: 30px; right: 30px;
+        display: flex;
+        flex-direction: column;
+        gap: 15px;
+        pointer-events: auto;
+        z-index: 60;
+    }
+    #action-buttons button {
+        width: 75px; height: 75px;
+        border-radius: 50%;
+        background: rgba(0, 0, 0, 0.6);
+        border: 2px solid #f1c40f;
+        color: #fff;
+        font-size: 16px;
+        font-family: 'Orbitron', sans-serif;
+        font-weight: bold;
+        box-shadow: 0 0 15px rgba(241, 196, 15, 0.5);
+        backdrop-filter: blur(5px);
+        cursor: pointer;
+        touch-action: manipulation;
+        transition: background 0.1s, transform 0.1s;
+    }
+    #action-buttons button:active {
+        background: rgba(241, 196, 15, 0.6);
+        transform: scale(0.95);
+    }
+    #btn-role {
+        border-color: #3498db !important;
+        box-shadow: 0 0 15px rgba(52, 152, 219, 0.6) !important;
+        font-size: 14px !important;
+    }
+    #btn-role:active {
+        background: rgba(52, 152, 219, 0.6) !important;
+    }
+    #btn-jump {
+        border-color: #2ecc71 !important;
+        box-shadow: 0 0 15px rgba(46, 204, 113, 0.6) !important;
+    }
+    #btn-jump:active {
+        background: rgba(46, 204, 113, 0.6) !important;
+    }
+
+    /* --- Adjust HUD for Mobile Screens --- */
+    .stats { 
+        width: 180px; 
+        padding: 10px; 
+        font-size: 12px;
+        margin-top: 40px;
+    }
+    .stat-row { font-size: 11px; }
+    
+    .quest-container { 
+        width: 280px; 
+        top: 10px;
+    }
+    .quest-box { 
+        font-size: 12px; 
+        padding: 8px 15px; 
+        border-radius: 20px;
+    }
+    
+    .top-bar { 
+        font-size: 13px;
+        padding-right: 10px;
+    }
+    
+    .role-indicator { 
+        font-size: 15px; 
+        margin-bottom: 5px;
+    }
+    
+    .bottom-bar { 
+        font-size: 11px;
+        margin-bottom: 180px;
+    }
+    
+    #prompt { 
+        font-size: 14px; 
+        padding: 8px 14px;
+        top: 55%;
+        max-width: 80%;
+    }
+    
+    #event-alert { 
+        font-size: 18px; 
+        top: 70px;
+    }
+    
+    #menu h1 { font-size: 36px; letter-spacing: 2px; }
+    #menu h2 { font-size: 16px; }
+    #menu p { font-size: 13px; padding: 0 20px; }
+    #menu .controls { gap: 8px; padding: 0 10px; }
+    #menu .control-box { padding: 8px 10px; font-size: 11px; }
+    #hostBtn, #joinBtn, #startBtn { padding: 12px 22px; font-size: 14px; }
+    
+    #game-over h1 { font-size: 36px; }
+}

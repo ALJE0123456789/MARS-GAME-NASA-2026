@@ -32,6 +32,10 @@ let camDist = 30;
 let camHeight = 20;
 let isInsideBuilding = false;
 
+// Mobile State
+const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 0);
+let mobileMoveX = 0, mobileMoveY = 0, joystickActive = false, joystickStartX = 0, joystickStartY = 0;
+
 // --- 2. LOBBY & NETWORKING ---
 document.getElementById('hostBtn').addEventListener('click', () => {
     document.getElementById('lobby-status').innerText = "Generating Room Code...";
@@ -207,12 +211,10 @@ const habRadius = 50;
 const dome = new THREE.Mesh(new THREE.SphereGeometry(habRadius, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({color: 0x00ffff, transparent: true, opacity: 0.15, emissive: 0x00ffff, emissiveIntensity: 0.1}));
 dome.position.y = 0; habGroup.add(dome);
 
-// Door
 const habDoor = new THREE.Mesh(new THREE.BoxGeometry(30, 35, 2), new THREE.MeshStandardMaterial({color: 0xf1c40f, emissive: 0x442200}));
 habDoor.position.set(0, 17.5, 48); habGroup.add(habDoor);
 doors.hab.mesh = habDoor;
 
-// Interior Details
 const habFloor = new THREE.Mesh(new THREE.CylinderGeometry(48, 48, 1, 32), new THREE.MeshStandardMaterial({color: 0x111122, emissive: 0x001133}));
 habFloor.position.y = 0.5; habGroup.add(habFloor);
 const habCore = new THREE.Mesh(new THREE.CylinderGeometry(8, 8, 25), new THREE.MeshStandardMaterial({color: 0x00ffff, emissive: 0x00ffff, emissiveIntensity: 1}));
@@ -221,7 +223,6 @@ const habLight = new THREE.PointLight(0x00ffff, 4, 150); habLight.position.set(0
 const habHolo = new THREE.Mesh(new THREE.BoxGeometry(20, 10, 0.1), new THREE.MeshBasicMaterial({color: 0x00ffff, transparent: true, opacity: 0.6}));
 habHolo.position.set(0, 25, -20); habGroup.add(habHolo);
 
-// Colliders (Hollow Box)
 colliders.push({ minX: -50, maxX: -15, minZ: 48, maxZ: 50, id: 'hab_wall' });
 colliders.push({ minX: 15, maxX: 50, minZ: 48, maxZ: 50, id: 'hab_wall' });
 colliders.push({ minX: -50, maxX: 50, minZ: -50, maxZ: -48, id: 'hab_wall' });
@@ -429,7 +430,7 @@ scene.add(beacon);
 let yaw = 0, pitch = Math.PI / 6; 
 let isMouseLocked = false;
 
-document.body.addEventListener('click', () => { if(isGameRunning && !isGameOver) document.body.requestPointerLock(); });
+document.body.addEventListener('click', () => { if(!isMobile && isGameRunning && !isGameOver) document.body.requestPointerLock(); });
 document.addEventListener('pointerlockchange', () => { isMouseLocked = (document.pointerLockElement === document.body); });
 document.addEventListener('mousemove', (e) => {
     if(!isMouseLocked || !isGameRunning || isGameOver) return;
@@ -464,6 +465,67 @@ window.addEventListener('keyup', (e) => {
     if(e.key.toLowerCase() === 'e') keys.e = false;
     if(e.key === ' ') keys.space = false;
 });
+
+// --- MOBILE CONTROLS SETUP ---
+if (isMobile) {
+    document.getElementById('mobile-ui').style.display = 'block';
+    const bottomBarText = document.querySelector('.bottom-bar div:last-child');
+    if (bottomBarText) bottomBarText.style.display = 'none';
+
+    const joyZone = document.getElementById('joystick-zone'); 
+    const joyKnob = document.getElementById('joystick-knob'); 
+    const lookZone = document.getElementById('look-zone');
+    let lookTouchId = null, lookStartX = 0, lookStartY = 0;
+    
+    joyZone.addEventListener('touchstart', (e) => { e.preventDefault(); const t = e.changedTouches[0]; joystickActive = true; joystickStartX = t.clientX; joystickStartY = t.clientY; });
+    joyZone.addEventListener('touchmove', (e) => { 
+        e.preventDefault(); if(!joystickActive) return; 
+        const t = e.changedTouches[0]; 
+        let dx = t.clientX - joystickStartX; let dy = t.clientY - joystickStartY; 
+        const max = 50; const dist = Math.sqrt(dx*dx+dy*dy); 
+        if(dist > max) { dx = (dx/dist)*max; dy = (dy/dist)*max; } 
+        joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`; 
+        mobileMoveX = dx/max; mobileMoveY = dy/max; 
+    });
+    
+    const rj = () => { joystickActive = false; mobileMoveX = 0; mobileMoveY = 0; joyKnob.style.transform = 'translate(-50%,-50%)'; };
+    joyZone.addEventListener('touchend', rj); joyZone.addEventListener('touchcancel', rj);
+    
+    lookZone.addEventListener('touchstart', (e) => { e.preventDefault(); const t = e.changedTouches[0]; lookTouchId = t.identifier; lookStartX = t.clientX; lookStartY = t.clientY; });
+    lookZone.addEventListener('touchmove', (e) => { 
+        e.preventDefault(); 
+        for(let i=0; i<e.changedTouches.length; i++){ 
+            if(e.changedTouches[i].identifier === lookTouchId){ 
+                const t = e.changedTouches[i]; 
+                yaw -= (t.clientX - lookStartX) * 0.005; 
+                pitch -= (t.clientY - lookStartY) * 0.005; 
+                pitch = Math.max(-Math.PI/6, Math.min(Math.PI/3, pitch)); 
+                lookStartX = t.clientX; lookStartY = t.clientY; 
+            } 
+        } 
+    });
+    
+    const rl = () => { lookTouchId = null; }; 
+    lookZone.addEventListener('touchend', rl); lookZone.addEventListener('touchcancel', rl);
+    
+    const bindBtn = (id, key) => { 
+        const btn = document.getElementById(id); 
+        if(!btn) return; 
+        btn.addEventListener('touchstart', (e) => { e.preventDefault(); keys[key] = true; }); 
+        btn.addEventListener('touchend', (e) => { e.preventDefault(); keys[key] = false; }); 
+        btn.addEventListener('touchcancel', (e) => { e.preventDefault(); keys[key] = false; }); 
+    };
+    bindBtn('btn-interact', 'e'); 
+    bindBtn('btn-jump', 'space'); 
+    
+    // Switch Role Button
+    document.getElementById('btn-role').addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        currentRole = currentRole >= 3 ? 1 : currentRole + 1;
+        const colors = {1: 0x3498db, 2: 0x2ecc71, 3: 0xe74c3c};
+        switchRole(currentRole, colors[currentRole]);
+    });
+}
 
 function switchRole(role, color) {
     currentRole = role;
@@ -548,6 +610,7 @@ function animate() {
 
     let targetDist = isInsideBuilding ? 12 : 30;
     let targetHeight = isInsideBuilding ? 6 : 20;
+    if (isMobile) { targetDist = isInsideBuilding ? 20 : 40; targetHeight = isInsideBuilding ? 10 : 25; }
 
     camDist += (targetDist - camDist) * delta * 3;
     camHeight += (targetHeight - camHeight) * delta * 3;
@@ -569,7 +632,7 @@ function animate() {
     }
     if(doorCooldown > 0) doorCooldown -= delta;
 
-    // Animate Doors (Sliding X/Z)
+    // Animate Doors
     for (let key in doors) {
         let d = doors[key];
         d.pos += ((d.open ? 1 : 0) - d.pos) * delta * 2.5;
@@ -597,11 +660,15 @@ function animate() {
     const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
     const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
     const moveVec = new THREE.Vector3(0, 0, 0);
+    
+    let mz = keys.w ? 1 : (keys.s ? -1 : 0);
+    let mx = keys.d ? 1 : (keys.a ? -1 : 0);
+    if (isMobile) { mz = -mobileMoveY; mx = mobileMoveX; }
 
-    if(keys.w) moveVec.add(forward);
-    if(keys.s) moveVec.sub(forward);
-    if(keys.d) moveVec.add(right);
-    if(keys.a) moveVec.sub(right);
+    if(mz > 0) moveVec.add(forward);
+    if(mz < 0) moveVec.sub(forward);
+    if(mx > 0) moveVec.add(right);
+    if(mx < 0) moveVec.sub(right);
     
     if(moveVec.length() > 0) {
         moveVec.normalize();
@@ -696,7 +763,6 @@ function animate() {
                     taskProgress += delta * 33; 
                     taskBarBg.style.display = 'block'; taskBarFill.style.width = Math.min(100, taskProgress) + '%';
                     
-                    // --- TASK ANIMATION (Arms pumping) ---
                     playerGroup.rightArmGroup.rotation.x = Math.sin(timeSurvived * 20) * 1.5; 
                     playerGroup.leftArmGroup.rotation.x = Math.sin(timeSurvived * 20) * 1.5;
                     

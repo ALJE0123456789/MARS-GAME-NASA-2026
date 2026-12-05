@@ -158,7 +158,7 @@ canvas { display: block; }
     #desktop-instructions { display: none !important; }
 
     /* ======================================== */
-    /* FIX 1: MENU (Host/Join) - Compact & Scrollable */
+    /* MENU (Host/Join) - Compact & Scrollable */
     /* ======================================== */
     #menu {
         justify-content: flex-start;
@@ -185,40 +185,16 @@ canvas { display: block; }
     }
 
     /* ======================================== */
-    /* FIX 2: BOTTOM BAR / ROLE TEXT POSITION */
-    /* ======================================== */
-    .bottom-bar {
-        position: absolute;
-        bottom: 15px;
-        left: 50%;
-        transform: translateX(-50%);
-        width: auto;
-        max-width: 60%;
-        text-align: center;
-        z-index: 45;
-        pointer-events: none;
-    }
-    .role-indicator {
-        font-size: 12px;
-        margin: 0;
-        padding: 4px 14px;
-        background: rgba(0, 0, 0, 0.7);
-        border: 1px solid currentColor;
-        border-radius: 20px;
-        display: inline-block;
-        backdrop-filter: blur(6px);
-        text-shadow: 0 0 8px currentColor;
-        letter-spacing: 0.5px;
-    }
-
-    /* ======================================== */
-    /* HUD compact for landscape phones */
+    /* HUD FIX: Pin stats to top-left */
     /* ======================================== */
     .stats { 
-        width: 155px; 
-        padding: 6px 8px; 
+        position: absolute;
+        top: 45px; /* Below the TASK text */
+        left: 15px;
+        margin-top: 0;
+        width: 150px; 
+        padding: 6px 10px; 
         font-size: 10px;
-        margin-top: 35px;
         border-left-width: 4px;
     }
     .stat-row { font-size: 9px; margin-bottom: 6px; }
@@ -253,12 +229,41 @@ canvas { display: block; }
     }
 
     /* ======================================== */
-    /* Virtual Joystick (Bottom Left) */
+    /* Role Indicator (Bottom Center) */
+    /* ======================================== */
+    .bottom-bar {
+        position: absolute;
+        bottom: 20px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: auto;
+        max-width: 60%;
+        text-align: center;
+        z-index: 45;
+        pointer-events: none;
+    }
+    .role-indicator {
+        font-size: 12px;
+        margin: 0;
+        padding: 4px 14px;
+        background: rgba(0, 0, 0, 0.7);
+        border: 1px solid currentColor;
+        border-radius: 20px;
+        display: inline-block;
+        backdrop-filter: blur(6px);
+        text-shadow: 0 0 8px currentColor;
+        letter-spacing: 0.5px;
+    }
+
+    /* ======================================== */
+    /* Joystick & Buttons (Moved Inward) */
     /* ======================================== */
     #joystick-zone {
         position: absolute;
-        bottom: 18px; left: 18px;
-        width: 120px; height: 120px;
+        bottom: 25px; 
+        left: 30px; /* Moved inward */
+        width: 110px; 
+        height: 110px;
         pointer-events: auto;
         z-index: 60;
     }
@@ -272,7 +277,7 @@ canvas { display: block; }
         backdrop-filter: blur(5px);
     }
     #joystick-knob {
-        width: 48px; height: 48px;
+        width: 44px; height: 44px;
         border-radius: 50%;
         background: rgba(0, 255, 255, 0.85);
         box-shadow: 0 0 20px #00ffff;
@@ -291,12 +296,11 @@ canvas { display: block; }
         z-index: 55;
     }
 
-    /* ======================================== */
-    /* Action Buttons (Bottom Right) */
-    /* ======================================== */
+    /* Action Buttons */
     #action-buttons {
         position: absolute;
-        bottom: 18px; right: 18px;
+        bottom: 25px; 
+        right: 30px; /* Moved inward */
         display: flex;
         flex-direction: column;
         gap: 10px;
@@ -304,7 +308,7 @@ canvas { display: block; }
         z-index: 60;
     }
     #action-buttons button {
-        width: 62px; height: 62px;
+        width: 60px; height: 60px;
         border-radius: 50%;
         background: rgba(0, 0, 0, 0.6);
         border: 2px solid #f1c40f;
@@ -355,16 +359,16 @@ canvas { display: block; }
     #menu .control-box { padding: 2px 6px; font-size: 8px; }
     #hostBtn, #joinBtn, #startBtn { padding: 6px 14px; font-size: 11px; }
 
-    .stats { width: 135px; padding: 5px 6px; }
-    .stat-row { font-size: 8px; }
+    .stats { width: 130px; padding: 5px 8px; top: 35px; left: 10px; }
+    .stat-row { font-size: 8px; margin-bottom: 4px; }
     .quest-container { width: 200px; }
     .quest-box { font-size: 9px; padding: 4px 10px; }
 
-    #joystick-zone { width: 105px; height: 105px; bottom: 15px; left: 15px; }
-    #joystick-knob { width: 42px; height: 42px; }
-    #action-buttons { bottom: 15px; right: 15px; gap: 8px; }
-    #action-buttons button { width: 56px; height: 56px; font-size: 11px; }
+    #joystick-zone { width: 95px; height: 95px; bottom: 15px; left: 20px; }
+    #joystick-knob { width: 38px; height: 38px; }
+    #action-buttons { bottom: 15px; right: 20px; gap: 6px; }
+    #action-buttons button { width: 52px; height: 52px; font-size: 10px; }
 
-    .bottom-bar { bottom: 10px; }
+    .bottom-bar { bottom: 12px; }
     .role-indicator { font-size: 11px; padding: 3px 12px; }
 }

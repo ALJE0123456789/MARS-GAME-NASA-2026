@@ -332,21 +332,39 @@ scene.add(drillGroup);
 
 // NUCLEAR GENERATOR
 const nukeGroup = new THREE.Group();
-const nukeBase = new THREE.Mesh(new THREE.CylinderGeometry(30, 30, 40, 32), new THREE.MeshStandardMaterial({color: 0x444444}));
-nukeBase.position.y = 20; nukeGroup.add(nukeBase);
+const nMat = new THREE.MeshStandardMaterial({color: 0x444444, metalness: 0.8});
+
+// Left Front Wall
+const nw1 = new THREE.Mesh(new THREE.BoxGeometry(17.5, 40, 4), nMat);
+nw1.position.set(-21.25, 20, 28); nukeGroup.add(nw1);
+// Right Front Wall
+const nw2 = new THREE.Mesh(new THREE.BoxGeometry(17.5, 40, 4), nMat);
+nw2.position.set(21.25, 20, 28); nukeGroup.add(nw2);
+// Back Wall
+const nw3 = new THREE.Mesh(new THREE.BoxGeometry(60, 40, 4), nMat);
+nw3.position.set(0, 20, -28); nukeGroup.add(nw3);
+// Left Wall
+const nw4 = new THREE.Mesh(new THREE.BoxGeometry(4, 40, 60), nMat);
+nw4.position.set(-28, 20, 0); nukeGroup.add(nw4);
+// Right Wall
+const nw5 = new THREE.Mesh(new THREE.BoxGeometry(4, 40, 60), nMat);
+nw5.position.set(28, 20, 0); nukeGroup.add(nw5);
+// Roof
+const nukeRoof = new THREE.Mesh(new THREE.BoxGeometry(60, 4, 60), new THREE.MeshStandardMaterial({color: 0x333333, metalness: 0.8}));
+nukeRoof.position.set(0, 42, 0); nukeGroup.add(nukeRoof);
 
 const nukeDoor = new THREE.Mesh(new THREE.BoxGeometry(25, 25, 2), new THREE.MeshStandardMaterial({color: 0x00ff00, emissive: 0x004400}));
 nukeDoor.position.set(0, 12.5, 28); nukeGroup.add(nukeDoor);
 doors.nuke.mesh = nukeDoor;
 
-const nukeFloor = new THREE.Mesh(new THREE.CylinderGeometry(28, 28, 1, 32), new THREE.MeshStandardMaterial({color: 0x003300, metalness: 0.9}));
+const nukeFloor = new THREE.Mesh(new THREE.BoxGeometry(56, 1, 56), new THREE.MeshStandardMaterial({color: 0x003300, metalness: 0.9}));
 nukeFloor.position.y = 0.5; nukeGroup.add(nukeFloor);
 const nukeCore = new THREE.Mesh(new THREE.SphereGeometry(12, 16, 16), new THREE.MeshStandardMaterial({color: 0x00ff00, emissive: 0x00ff00, emissiveIntensity: 2}));
 nukeCore.position.y = 20; nukeGroup.add(nukeCore);
 const nukeLight = new THREE.PointLight(0x00ff00, 6, 150); nukeLight.position.set(0, 20, 0); nukeGroup.add(nukeLight);
 
-colliders.push({ minX: -180, maxX: -155, minZ: 128, maxZ: 130, id: 'nuke_wall' });
-colliders.push({ minX: -145, maxX: -120, minZ: 128, maxZ: 130, id: 'nuke_wall' });
+colliders.push({ minX: -180, maxX: -162.5, minZ: 128, maxZ: 130, id: 'nuke_wall' });
+colliders.push({ minX: -137.5, maxX: -120, minZ: 128, maxZ: 130, id: 'nuke_wall' });
 colliders.push({ minX: -180, maxX: -120, minZ: 70, maxZ: 72, id: 'nuke_wall' });
 colliders.push({ minX: -180, maxX: -178, minZ: 70, maxZ: 130, id: 'nuke_wall' });
 colliders.push({ minX: -122, maxX: -120, minZ: 70, maxZ: 130, id: 'nuke_wall' });
@@ -386,8 +404,21 @@ scene.add(garageGroup);
 
 // ICE DRILL
 const iceGroup = new THREE.Group();
-const iBase = new THREE.Mesh(new THREE.BoxGeometry(50, 30, 50), new THREE.MeshStandardMaterial({color: 0xaaaaaa, metalness: 0.8}));
-iBase.position.y = 15; iceGroup.add(iBase);
+const iMat = new THREE.MeshStandardMaterial({color: 0xaaaaaa, metalness: 0.8});
+
+const iw1 = new THREE.Mesh(new THREE.BoxGeometry(13, 30, 4), iMat);
+iw1.position.set(-18.5, 15, 25); iceGroup.add(iw1);
+const iw2 = new THREE.Mesh(new THREE.BoxGeometry(13, 30, 4), iMat);
+iw2.position.set(18.5, 15, 25); iceGroup.add(iw2);
+const iw3 = new THREE.Mesh(new THREE.BoxGeometry(50, 30, 4), iMat);
+iw3.position.set(0, 15, -25); iceGroup.add(iw3);
+const iw4 = new THREE.Mesh(new THREE.BoxGeometry(4, 30, 50), iMat);
+iw4.position.set(-25, 15, 0); iceGroup.add(iw4);
+const iw5 = new THREE.Mesh(new THREE.BoxGeometry(4, 30, 50), iMat);
+iw5.position.set(25, 15, 0); iceGroup.add(iw5);
+
+const iRoof = new THREE.Mesh(new THREE.BoxGeometry(50, 4, 50), new THREE.MeshStandardMaterial({color: 0x888888}));
+iRoof.position.set(0, 32, 0); iceGroup.add(iRoof);
 
 const iceDoor = new THREE.Mesh(new THREE.BoxGeometry(24, 20, 2), new THREE.MeshStandardMaterial({color: 0x00ffff, transparent: true, opacity: 0.8, metalness: 0.9}));
 iceDoor.position.set(0, 10, 25); iceGroup.add(iceDoor);
@@ -399,13 +430,15 @@ const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(10), new THREE.MeshS
 crystal.position.y = 15; iceGroup.add(crystal);
 const iLight = new THREE.PointLight(0x00ffff, 5, 100); iLight.position.set(0, 20, 0); iceGroup.add(iLight);
 
-colliders.push({ minX: -175, maxX: -162, minZ: 173, maxZ: 175, id: 'ice_wall' });
-colliders.push({ minX: -138, maxX: -125, minZ: 173, maxZ: 175, id: 'ice_wall' });
-colliders.push({ minX: -175, maxX: -125, minZ: 125, maxZ: 127, id: 'ice_wall' });
-colliders.push({ minX: -175, maxX: -173, minZ: 125, maxZ: 175, id: 'ice_wall' });
-colliders.push({ minX: -127, maxX: -125, minZ: 125, maxZ: 175, id: 'ice_wall' });
-doorZones.push({ pos: new THREE.Vector3(-150, 0, 180), radius: 20, id: 'ice' });
-iceGroup.position.set(-150, 0, 150);
+// COLLIDERS UPDATED FOR NEW LOCATION (0, 150)
+colliders.push({ minX: -25, maxX: -12, minZ: 173, maxZ: 175, id: 'ice_wall' });
+colliders.push({ minX: 12, maxX: 25, minZ: 173, maxZ: 175, id: 'ice_wall' });
+colliders.push({ minX: -25, maxX: 25, minZ: 125, maxZ: 127, id: 'ice_wall' });
+colliders.push({ minX: -25, maxX: -23, minZ: 125, maxZ: 175, id: 'ice_wall' });
+colliders.push({ minX: 23, maxX: 25, minZ: 125, maxZ: 175, id: 'ice_wall' });
+
+doorZones.push({ pos: new THREE.Vector3(0, 0, 180), radius: 20, id: 'ice' });
+iceGroup.position.set(0, 0, 150); // MOVED HERE
 scene.add(iceGroup);
 
 // O2 & COMMS
@@ -482,7 +515,7 @@ const outposts = [
     { name: 'Mining Rig', pos: new THREE.Vector3(-150, 0, -150), role: 2, action: 'Clear Drill Jam' },
     { name: 'Nuclear Generator', pos: new THREE.Vector3(-150, 0, 100), role: 1, action: 'Stabilize Core' },
     { name: 'Rover Garage', pos: new THREE.Vector3(150, 0, 150), role: 2, action: 'Repair Rover Tracks' },
-    { name: 'Ice Drill', pos: new THREE.Vector3(-150, 0, 150), role: 3, action: 'Clear Ice Blockage' }
+    { name: 'Ice Drill', pos: new THREE.Vector3(0, 0, 150), role: 3, action: 'Clear Ice Blockage' }
 ];
 
 function generateTasks() {
@@ -744,7 +777,7 @@ function animate() {
     if (playerGroup.position.distanceTo(new THREE.Vector3(-150, 0, -150)) < 60) isInsideBuilding = true;
     if (playerGroup.position.distanceTo(new THREE.Vector3(-150, 0, 100)) < 35) isInsideBuilding = true;
     if (playerGroup.position.distanceTo(new THREE.Vector3(150, 0, 150)) < 40) isInsideBuilding = true;
-    if (playerGroup.position.distanceTo(new THREE.Vector3(-150, 0, 150)) < 30) isInsideBuilding = true;
+    if (playerGroup.position.distanceTo(new THREE.Vector3(0, 0, 150)) < 30) isInsideBuilding = true;
 
     let targetDist = isInsideBuilding ? 12 : 30;
     let targetHeight = isInsideBuilding ? 6 : 20;
@@ -827,7 +860,7 @@ function animate() {
                 if (c.id === 'mine_wall' && newX > -175 && newX < -125 && newZ > -103) isDoorway = true;
                 if (c.id === 'nuke_wall' && newX > -155 && newX < -145 && newZ > 127) isDoorway = true;
                 if (c.id === 'garage_wall' && newX > 130 && newX < 170 && newZ > 177) isDoorway = true;
-                if (c.id === 'ice_wall' && newX > -162 && newX < -138 && newZ > 172) isDoorway = true;
+                if (c.id === 'ice_wall' && newX > -12 && newX < 12 && newZ > 172) isDoorway = true;
                 
                 if (isDoorway) {
                     let doorKey = c.id.split('_')[0];

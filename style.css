@@ -386,3 +386,7 @@ canvas { display: block; }
     #respawn-timer h1 { font-size: 26px; }
     #respawn-timer p { font-size: 14px; }
 }
+@media (pointer: coarse) {
+    #survive-text { display: none !important; } /* Hide right text on mobile to fit room code */
+    #hud-room-code { font-size: 11px !important; padding: 2px 8px !important; margin-top: 2px; }
+}

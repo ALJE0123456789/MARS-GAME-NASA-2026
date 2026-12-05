@@ -98,7 +98,8 @@ document.getElementById('joinBtn').addEventListener('click', () => {
         peer = new Peer();
         isHost = false;
         peer.on('open', () => {
-            conn = peer.connect(code.trim().toUpperCase());
+            roomCode = code.trim().toUpperCase();
+            conn = peer.connect(roomCode);
             conn.on('open', () => {
                 document.getElementById('lobby-status').innerText = "Connected! Starting...";
                 setupNetwork();
@@ -590,6 +591,16 @@ function startGame() {
     }
     
     isGameRunning = true;
+
+    // --- TO SHOW ROOM CODE ---
+    if (roomCode) {
+        const codeDisplay = document.getElementById('hud-room-code');
+        if (codeDisplay) {
+            codeDisplay.style.display = 'inline-block';
+            document.getElementById('room-code-text').innerText = roomCode;
+        }
+    }
+    // ----------------------------------------
     
     if (conn && !remotePlayerGroup) {
         remotePlayerGroup = createAstronaut("FRIEND");

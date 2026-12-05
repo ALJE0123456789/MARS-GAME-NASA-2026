@@ -51,9 +51,12 @@
 
     <!-- HUD -->
     <div id="hud">
-        <div class="top-bar">
-            <div>TASK: <span id="task-count">1</span> / 50</div>
-            <div style="color: #e74c3c;">SURVIVE THE OUTPOST</div>
+                <div class="top-bar">
+            <div style="display: flex; gap: 15px; align-items: center; flex-wrap: wrap; z-index: 10;">
+                <div>TASK: <span id="task-count">1</span> / 50</div>
+                <div id="hud-room-code" style="display: none; color: #00ffff; font-size: 14px; text-shadow: 0 0 10px #00ffff; background: rgba(0, 20, 40, 0.8); padding: 4px 12px; border-radius: 20px; border: 1px solid #00ffff; backdrop-filter: blur(5px);">ROOM: <span id="room-code-text"></span></div>
+            </div>
+            <div id="survive-text" style="color: #e74c3c; white-space: nowrap;">SURVIVE THE OUTPOST</div>
         </div>
         
         <div class="stats">
